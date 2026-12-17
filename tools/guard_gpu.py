@@ -25,6 +25,9 @@ def main():
     parser.add_argument("--seconds", type=int, choices=range(1, 901), required=True)
     parser.add_argument("--cpus", default="8", choices=("8", "8-9", "8-10", "8-11"),
                         help="efficiency cores only; the default keeps the single-core profile")
+    parser.add_argument("--no-thermal-stops", action="store_true",
+                        help="owner directive 2026-12-17: log CPU/GPU temperature, throttle and "
+                             "hardware slowdown signals without stopping")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if not args.command:
@@ -54,7 +57,9 @@ def main():
             nonlocal last_gpu_sample
             now = monotonic()
             cpu_temp = int(read(thermal))
-            if now >= deadline or cpu_temp >= 85000 or read(throttle) != original_throttle or read(ac) != "1":
+            thermal_stop = not args.no_thermal_stops and (
+                cpu_temp >= 85000 or read(throttle) != original_throttle)
+            if now >= deadline or thermal_stop or read(ac) != "1":
                 raise SystemExit("GPU host safety gate stopped the run")
             if not force and now - last_gpu_sample < .25:
                 return
@@ -63,6 +68,7 @@ def main():
             reasons = nv.nvmlDeviceGetCurrentClocksEventReasons(gpu)
             usage = nv.nvmlDeviceGetUtilizationRates(gpu)
             print(json.dumps(dict(monotonic=now, gpu_c=temperature, cpu_mC=cpu_temp,
+                                  cpu_throttle_count=int(read(throttle)),
                                   event_mask=reasons, vram_bytes=nv.nvmlDeviceGetMemoryInfo(gpu).used,
                                   gpu_utilization=usage.gpu,
                                   decoder_utilization=utilization(nv.nvmlDeviceGetDecoderUtilization, gpu),
@@ -71,7 +77,7 @@ def main():
                                   power_mw_raw=nv.nvmlDeviceGetPowerUsage(gpu),
                                   compute_pids=[p.pid for p in nv.nvmlDeviceGetComputeRunningProcesses(gpu)])),
                   flush=True)
-            if temperature >= 86 or reasons & (8 | 64 | 128):
+            if not args.no_thermal_stops and (temperature >= 86 or reasons & (8 | 64 | 128)):
                 raise SystemExit("GPU temperature or hardware event stopped the run")
             faults = subprocess.run([*journal, "--after-cursor", cursor, "-g", "NVRM: Xid|fallen off the bus"],
                                     capture_output=True, text=True, check=False)
