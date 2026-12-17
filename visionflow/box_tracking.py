@@ -8,7 +8,10 @@ from .core import Observation
 
 
 class BoxTracker:
-    def __init__(self, method: str, fps: float, lost_buffer: int = 30):
+    def __init__(self, method: str, fps: float, lost_buffer: int = 30, anchor: str = "center"):
+        if anchor not in ("center", "bottom"):
+            raise ValueError("anchor must be center or bottom")
+        self.anchor = anchor
         self.name = method
         self.lost_buffer = lost_buffer
         if method == "ocsort":
@@ -32,7 +35,10 @@ class BoxTracker:
         rows = self.update_boxes(frame, boxes)
         # Kept for trajectory export: the boxes behind the last observations.
         self.last_boxes = {identifier: xyxy for identifier, xyxy, _, _ in rows}
-        return tuple(Observation(identifier, ((x1+x2)/2, (y1+y2)/2), score, category)
+        # "bottom" is the ground-contact point reviewers label; "center" is
+        # steadier under partial occlusion of the lower body.
+        return tuple(Observation(identifier, ((x1+x2)/2, y2 if self.anchor == "bottom" else (y1+y2)/2),
+                                 score, category)
                      for identifier, (x1, y1, x2, y2), score, category in rows)
 
     def update_boxes(self, frame: int, boxes: tuple[Box, ...]

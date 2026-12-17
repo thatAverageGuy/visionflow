@@ -57,6 +57,7 @@ class Config(BaseModel):
     fps: float = Field(gt=0, le=120)
     classes: set[int] = Field(default_factory=lambda: set(CLASSES))
     confirm_crossing: int = Field(default=1, ge=1, le=5)
+    anchor: str = Field(default="center", pattern="^(center|bottom)$")
     detect_every: int = Field(default=1, ge=1, le=8)
     detector_budget_hz: float | None = Field(default=None, ge=2.5, le=30)
     adaptive_measurement_clock: bool = False
@@ -141,7 +142,7 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
     cv2.setNumThreads(1)
     cv2.ocl.setUseOpenCL(False)
     detector = Motion() if config.method == "motion" else YoloX(weights) if weights else box_detector
-    tracker = Centroids() if config.method == "motion" else BoxTracker(config.method, config.fps)
+    tracker = Centroids() if config.method == "motion" else BoxTracker(config.method, config.fps, anchor=config.anchor)
     counter = Counter(config.camera, tuple(g.geometry() for g in config.gates),
                       confirm_crossing=config.confirm_crossing)
     budget = config.detector_budget_hz

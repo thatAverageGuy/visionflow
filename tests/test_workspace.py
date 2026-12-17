@@ -317,3 +317,18 @@ def test_trajectory_sink_writes_track_points_and_boxes(source):
     xs=[row["tracks"][0]["point"][0] for row in rows]
     assert xs==sorted(xs) and rows[0]["tracks"][0]["box"][2]-rows[0]["tracks"][0]["box"][0]>0
     assert [row["frame"] for row in rows]==sorted(row["frame"] for row in rows)
+
+
+def test_bottom_anchor_uses_box_bottom(source):
+    import io, json
+    from visionflow.detection import Box
+
+    class Still:
+        def detect(self, image):
+            return (Box(20, 10, 20, 30, .9, 0),)
+    for anchor, y in (("center", 25), ("bottom", 40)):
+        config=Config.model_validate(SAMPLE | {"method":"bytetrack","classes":[0],"anchor":anchor})
+        sink=io.StringIO()
+        process(source,config,box_detector=Still(),collect=False,track_sink=sink)
+        row=json.loads(sink.getvalue().splitlines()[-1])
+        assert abs(row["tracks"][0]["point"][1]-y) < 1.5

@@ -79,3 +79,18 @@ well as by crowd density.
   If no human is ever available, the honest product claim is "AI-reviewed on
   public development clips" plus a client-side acceptance test on the client's
   own footage.
+
+## Follow-up: bottom-centre anchor (`config.anchor = "bottom"`)
+
+There is a new config option, `anchor` (`center` is the default and keeps
+earlier behaviour; `bottom` uses the box bottom-centre). Ottawa was rerun
+headless with each anchor (ledger `0e2904d7c328ceff…`).
+
+| Anchor | Events | Direction correct | Offset vs AI labels |
+| --- | ---: | ---: | --- |
+| center | 7 | 7 | +0.24 to +0.68 s (4 of 7 outside 0.5 s) |
+| bottom | 7 | 7 | −0.03 to −0.14 s (all within 0.15 s) |
+
+Recommendation: use `anchor: "bottom"` for vehicle gates, where the ground
+contact point is visible. Keep `center` where lower bodies are often hidden,
+such as crowds. This was measured on the same exposed clip as the labels.
