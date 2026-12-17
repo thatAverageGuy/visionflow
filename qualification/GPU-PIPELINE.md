@@ -159,3 +159,20 @@ is. An ONNX/TensorRT export with GPU preprocessing is required before any fair
 comparison. No accuracy comparison: there are no labels for these frames.
 TensorRT libraries are not installed. ORT lists the TensorRT EP, but
 `libnvinfer` is absent.
+
+## Headless (events-only) capacity · `3eb215f`
+
+`"encoder": "none"` skips the annotated video (default unchanged). Tiny,
+CUDA graph, NVDEC, 600 native 1080p frames per stream, one E-core per
+stream, cooled to ≤55°C CPU before each level, one repetition:
+
+| Streams | Aggregate FPS | Per stream | Peak CPU / GPU °C | GPU util | Outcome |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 57.7 | 65.7 | 71 / 46 | 32% | ok |
+| 2 | 93.8 | 52.7 / 52.4 | 77 / 54 | 49% | ok |
+| 3 | **115.6** | 42.2 / 42.3 / 42.8 | 83 / 58 | 59% | ok |
+| 4 | | | 84+ / 62 | 63% | CPU 85°C stop |
+
+Zero drops, three identical crossings per stream. Each level lasted only
+10–15 s, so the 3-stream result is not a sustained rating. At 83°C it would
+likely trip the CPU stop under continuous load. Single repetitions only.
