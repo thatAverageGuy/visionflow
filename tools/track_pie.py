@@ -20,6 +20,7 @@ from scipy.optimize import linear_sum_assignment
 from tools.audit_pie import SPLITS
 from visionflow.box_tracking import BoxTracker
 from visionflow.detection import TiledDetector, YoloX
+from visionflow.relink import Relinker
 from visionflow.mot_metrics import evaluate, iou_matrix
 from visionflow.video import open_frames, probe
 
@@ -97,6 +98,8 @@ def main():
     parser.add_argument("--lost-buffer", type=int, default=30)
     parser.add_argument("--decoder", default="ffmpeg-nvdec")
     parser.add_argument("--tiles", action="store_true", help="full frame plus four 60%% crops")
+    parser.add_argument("--relink", action="store_true", help="appearance re-association of lost tracks")
+    parser.add_argument("--relink-appearance", type=float, default=.35)
     args = parser.parse_args()
     record = json.loads(args.record.read_text())
     clip = args.record.with_name(record["clip"])
@@ -110,6 +113,7 @@ def main():
     trackers = {name: BoxTracker(name, 30.0, args.lost_buffer) for name in args.trackers.split(",")}
     predicted = {name: {g: defaultdict(list) for g in GROUPS} for name in trackers}
     trajectories = {name: defaultdict(list) for name in trackers}
+    relinkers = {name: Relinker(max_appearance=args.relink_appearance) for name in trackers} if args.relink else {}
     detector_ns = []
     for index, _, image in open_frames(clip, args.decoder):
         frame = record["first_source_frame"] + index
@@ -123,7 +127,10 @@ def main():
                 tracker.update_boxes(frame, boxes)  # warm tracks on preceding GOP frames
             continue
         for name, tracker in trackers.items():
-            for identifier, xyxy, score, category in tracker.update_boxes(frame, boxes):
+            rows = tracker.update_boxes(frame, boxes)
+            if name in relinkers:
+                rows = relinkers[name].update(frame, image, rows)
+            for identifier, xyxy, score, category in rows:
                 for group, classes in GROUPS.items():
                     if category in classes:
                         predicted[name][group][frame].append((identifier, xyxy))
@@ -133,7 +140,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     report = dict(schema="visionflow.pie-tracking/v1", video=record["video"], split=SPLITS[record["video"].split("/")[0]],
                   frames=[first, last], clip_sha256=record["clip_sha256"], weights=args.weights.name,
-                  input_size=args.input_size, tiles=args.tiles, threshold=args.threshold, lost_buffer=args.lost_buffer,
+                  input_size=args.input_size, tiles=args.tiles, relink=args.relink,
+                  relinks={n: r.relinks for n, r in relinkers.items()}, threshold=args.threshold, lost_buffer=args.lost_buffer,
                   source=[width, height], detector_ms_p50=float(np.median(detector_ns[1:]))/1e6, results={})
     for name in trackers:
         report["results"][name] = {}

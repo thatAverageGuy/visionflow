@@ -79,5 +79,20 @@
    "lost_buffer": 30,
    "reason": "same mean HOTA as 640 on development, visible pedestrian recall close to tiles at about 2/3 of the cost; replaces tiles as the declared recall mode"
   }
+ },
+ "addendum_relink_2026-12-18": {
+  "frozen_before_validation": true,
+  "relink": {
+   "max_gap_frames": 90,
+   "max_distance_box_sizes": 4.0,
+   "max_appearance_bhattacharyya": 0.25,
+   "signature": "HSV 16x8 histogram, trimmed box, mean of last 8"
+  },
+  "development_mean_hota": {
+   "bytetrack-640": 0.238,
+   "relink-0.35": 0.236,
+   "relink-0.25": 0.2545
+  },
+  "applies_to": "primary 640 configuration"
  }
 }
