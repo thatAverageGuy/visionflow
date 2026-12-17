@@ -87,3 +87,40 @@ pedestrian boxes. The experiment isolated scale and context as a promising
 follow-up and identified occlusion as an unresolved failure mode. The
 [tiled recall study](qualification/PIE.md) records the limited sample and
 exact replay.
+
+## GPU pipeline, general counting and tracking · 2026-12-18
+
+On one RTX 4050 laptop GPU, decoding with NVDEC, running ONNX Runtime CUDA
+with CUDA graphs and encoding with NVENC moved Tiny from 3.08 FPS on CPU to 43.9
+FPS with annotated video, and to 102.5 FPS headless with GPU-side scaling. Four
+cameras on one host reached 145–152 FPS in total, with zero dropped frames
+and crossings identical to a single stream. The host CPU, not the GPU, is the
+ceiling. See [GPU-PIPELINE.md](qualification/GPU-PIPELINE.md).
+
+The earlier "every second frame returned zero events" result was a scheduling
+bug. Empty detections on skipped frames stopped tracks from confirming. A
+measurement clock fixed it. Stride 4 then kept 7 of 7 Ottawa events with a
+quarter of the detector calls, and adaptive scheduling at 5 Hz kept them with 5%.
+Dense crowds (Tokyo) still need full cadence.
+See [SCHEDULING.md](qualification/SCHEDULING.md).
+
+The scope widened to people and vehicles with tracking metrics. A frozen
+configuration was evaluated once on two PIE validation windows. Vehicles
+tracked well: 94–95% of visible boxes were found, with strong association.
+Distant pedestrians did not: 31–38% of visible boxes were found. Fully
+occluded objects were essentially never recovered. Tiled detection doubles
+pedestrian recall at 3× cost and with lower precision.
+See [TRACKING.md](qualification/TRACKING.md).
+
+Zone dwell and line counts in a dense crowd showed heavy identity chatter,
+so crowd counting is not offered. Trajectories are now exported per frame.
+Cross-camera re-identification is designed but not built, because no licensed
+multi-camera identity data could be evaluated. See
+[CAPABILITIES.md](qualification/CAPABILITIES.md).
+
+**What this supports selling now:** an offline or near-real-time vehicle
+counting and tracking audit for one to four fixed cameras per GPU host, with
+per-direction counts, trajectories, zone occupancy for sparse scenes, and a
+measured accuracy report on the client's own labelled clips. **Not yet:**
+crowd counting, pedestrian counting at long range without tiling, cross-camera
+identity, or any accuracy claim before the two-person review.
