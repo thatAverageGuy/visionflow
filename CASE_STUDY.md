@@ -75,3 +75,15 @@ committed crossings. The [production engineering study](qualification/PRODUCTION
 records tests, stage-level measurements, unmet gates and reproducible
 commands. The result supports continued local evaluation and makes clear
 what evidence is needed before a shared deployment or real-time claim.
+
+A moving-camera case showed why faster inference alone was an inadequate
+selection rule. On six native-resolution PIE development frames, full-frame
+Tiny matched zero of 12 labeled pedestrian boxes. Testing the same model
+with four overlapping crops recovered all six visible pedestrian boxes
+and preserved the original model's car recall. The median detector call
+was 776 ms, versus 195 ms for full-frame Tiny and 1,220 ms for the original
+model. All three configurations missed the six partially occluded
+pedestrian boxes. The experiment isolated scale and context as a promising
+follow-up and identified occlusion as an unresolved failure mode. The
+[tiled recall study](qualification/PIE.md) records the limited sample and
+exact replay.

@@ -218,3 +218,11 @@ python guard.py --seconds 40 python -m tools.audit_pie \
   local/production-corpus/pie/annotations_attributes.zip \
   --spatial local/production-corpus/pie/annotations.zip
 ```
+
+A bounded native-resolution PIE excerpt also supported a six-frame detector
+screen. Full-frame Tiny missed all pedestrian boxes. Overlapping Tiny tiles
+recovered all six unoccluded pedestrian boxes and 22 of 23 car boxes,
+at a warmed median detector time of 776 ms. The original matched two
+unoccluded pedestrians and 22 cars at 1,220 ms. Every candidate missed the six
+partially occluded pedestrian boxes. Repeat sightings make this a small
+development diagnostic. [Protocol, raw input checksums and result](PIE.md)
