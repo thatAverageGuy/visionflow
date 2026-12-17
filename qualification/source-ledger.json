@@ -31,11 +31,33 @@
       "source_sha256": "9fcef2db704442d3de1974c385fda1afce096f2dd93e9201d91dbee51e70d953",
       "rights": "commercial",
       "annotation_provenance": "human",
-      "admitted": false,
+      "admitted": true,
       "conditions": [
         "vehicle",
         "day"
-      ]
+      ],
+      "labels_file": "labels/ottawa.jsonl",
+      "labels_sha256": "1e58861fce92d6a4e1b94bfb7c0dea042c729f26f5fe8b3021e0decea436cc97",
+      "reviewers": 1,
+      "review_method": "Raw-frame 0.5 s contact sheet with manually placed gate, before inference",
+      "validation_scope": "exploratory derivative",
+      "interval_s": [
+        0,
+        9.5
+      ],
+      "source_gate": [
+        64,
+        518.4,
+        851.2,
+        518.4
+      ],
+      "evaluation_gate": [
+        16,
+        129.6,
+        212.8,
+        129.6
+      ],
+      "video_processing": "resize 480x270 and sample at 5 fps, preserve zero-based time"
     },
     {
       "clip": "tokyo",
