@@ -1,0 +1,77 @@
+{
+  "schema": "visionflow.corpus/v1",
+  "clips": [
+    {
+      "clip": "montreal",
+      "camera_group": "montreal-freezy",
+      "split": "development",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Freezy_Traffic.webm",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Freezy_Traffic.webm",
+      "author": "LIFEOFVIDS",
+      "license": "CC BY 3.0",
+      "source_file": "montreal.webm",
+      "source_sha256": "b5b7da33afd548699a4f0bc8bd6d0d7f7307babb5c68b3f6ae5c1864b480d196",
+      "rights": "commercial",
+      "annotation_provenance": "human",
+      "admitted": false,
+      "conditions": [
+        "vehicle",
+        "winter"
+      ]
+    },
+    {
+      "clip": "ottawa",
+      "camera_group": "ottawa-colonel-by",
+      "split": "validation",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Temporary_traffic_signal_at_Colonel_By_Drive.webm",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Temporary_traffic_signal_at_Colonel_By_Drive.webm",
+      "author": "137a",
+      "license": "CC0 1.0",
+      "source_file": "ottawa.webm",
+      "source_sha256": "9fcef2db704442d3de1974c385fda1afce096f2dd93e9201d91dbee51e70d953",
+      "rights": "commercial",
+      "annotation_provenance": "human",
+      "admitted": false,
+      "conditions": [
+        "vehicle",
+        "day"
+      ]
+    },
+    {
+      "clip": "tokyo",
+      "camera_group": "tokyo-shibuya",
+      "split": "development",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Shibuya_Crossing%2C_Tokyo%2C_Japan_%28video%29.webm",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Shibuya_Crossing%2C_Tokyo%2C_Japan_%28video%29.webm",
+      "author": "Basile Morin",
+      "license": "CC BY-SA 4.0",
+      "source_file": "tokyo.webm",
+      "source_sha256": "b002bee56f416eddcc4dc3fb78079fe1ef4b13d47bf925930ee20a22a7487cde",
+      "rights": "commercial",
+      "annotation_provenance": "human",
+      "admitted": false,
+      "conditions": [
+        "person",
+        "day",
+        "dense"
+      ]
+    },
+    {
+      "clip": "salford",
+      "camera_group": "salford-trafford-road",
+      "split": "development",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cyclist-controlled_traffic_light_phases.webm",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/31/Cyclist-controlled_traffic_light_phases.webm",
+      "author": "Marnanel",
+      "license": "CC BY 4.0",
+      "source_file": "salford.webm",
+      "source_sha256": "0a323d3dd85690b7c6dd0015155134baefdcb1cd09752211b31c27762e0e0ce3",
+      "rights": "excluded",
+      "annotation_provenance": "human",
+      "admitted": false,
+      "conditions": [
+        "signal-close-up"
+      ]
+    }
+  ]
+}

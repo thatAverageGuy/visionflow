@@ -60,10 +60,12 @@ class Counter:
         self.epoch += 1
         self.last_frame = -1
         self.last_time = -1.0
+        self.last_observed_frame = -1
         self.pending: dict[tuple[int, str], tuple[int, int, int, float, float]] = {}
         self.history: dict[tuple[int, str], tuple[int, float, float, float]] = {}
 
-    def update(self, frame: int, time: float, observations: tuple[Observation, ...]) -> list[Event]:
+    def update(self, frame: int, time: float, observations: tuple[Observation, ...],
+               *, observed_frame: bool = True) -> list[Event]:
         if frame <= self.last_frame:
             return []
         if frame < 0 or not isfinite(time) or time < 0 or time <= self.last_time:
@@ -76,8 +78,15 @@ class Counter:
         self.last_frame, self.last_time = frame, time
         self.history = {key: value for key, value in self.history.items()
                         if time - value[3] <= self.max_gap}
+        previous_observed = self.last_observed_frame
         self.pending = {key: value for key, value in self.pending.items()
-                        if value[2] == frame-1 and time-value[3] <= self.max_gap}
+                        if value[2] == previous_observed and time-value[3] <= self.max_gap}
+        if not observed_frame:
+            return []
+        self.last_observed_frame = frame
+        # An attempted detection with no active observation invalidates its proposal.
+        present = {obs.track for obs in observations}
+        self.pending = {key: value for key, value in self.pending.items() if key[0] in present}
         events = []
         for obs in sorted(observations, key=lambda row: row.track):
             for line in self.lines:

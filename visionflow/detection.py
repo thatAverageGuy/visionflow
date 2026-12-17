@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from .cache import Box
+from .inference import cpu_forward
 
 CLASSES = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 
@@ -17,44 +18,7 @@ class YoloX:
             raise ValueError("YOLOX input must be a positive multiple of 32")
         self.input_size = input_size
         self.last_stage_ns: dict[str, int] = {}
-        if runtime == "opencv":
-            self.net = cv2.dnn.readNet(str(weights))
-            self.net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
-            self.net.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
-
-            def forward(blob):
-                self.net.setInput(blob)
-                return self.net.forward()[0]
-
-        elif runtime == "ort":
-            import onnxruntime as ort
-
-            options = ort.SessionOptions()
-            options.intra_op_num_threads = 1
-            options.inter_op_num_threads = 1
-            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-            self.net = ort.InferenceSession(str(weights), sess_options=options,
-                                            providers=["CPUExecutionProvider"])
-            name = self.net.get_inputs()[0].name
-
-            def forward(blob):
-                return self.net.run(None, {name: blob})[0][0]
-
-        elif runtime == "openvino":
-            from openvino import Core
-
-            self.net = Core().compile_model(str(weights), "CPU", {
-                "INFERENCE_NUM_THREADS": "1", "NUM_STREAMS": "1",
-                "PERFORMANCE_HINT": "LATENCY", "INFERENCE_PRECISION_HINT": "f32"
-            })
-            request = self.net.create_infer_request()
-
-            def forward(blob):
-                return request.infer([blob])[self.net.output(0)][0]
-
-        else:
-            raise ValueError(f"unknown detector runtime {runtime}")
-        self.forward = forward
+        self.forward = cpu_forward(weights, runtime)
         self.threshold = threshold
         self.grid = np.concatenate([np.indices((input_size//n, input_size//n))[::-1].reshape(2, -1).T
                                     for n in (8, 16, 32)])
@@ -69,7 +33,7 @@ class YoloX:
         canvas[:scaled_h, :scaled_w] = cv2.resize(image, (scaled_w, scaled_h))
         blob = cv2.dnn.blobFromImage(canvas)
         preprocessed = perf_counter_ns()
-        raw = self.forward(blob)
+        raw = self.forward(blob)[0][0]
         inferred = perf_counter_ns()
         boxes = self.decode(raw, w, h, scaled_w, scaled_h)
         self.last_stage_ns = {

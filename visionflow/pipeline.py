@@ -18,9 +18,11 @@ from .core import Counter, Event, Line
 from .detection import CLASSES, YoloX
 from .fingerprint import digest
 from .replay_cache import open_cache, read_boxes
+from .scheduling import BudgetScheduler
 from .tracking import Centroids
 from .vehicle_tracking import group_enclosed_vehicles
 from .video import Motion, frames
+from .zones import Zone, ZoneAnalytics
 
 
 class Gate(BaseModel):
@@ -35,15 +37,29 @@ class Gate(BaseModel):
         return Line(self.name, self.start, self.end, self.deadband)
 
 
+class Polygon(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    vertices: tuple[tuple[float,float], ...] = Field(min_length=3, max_length=64)
+    deadband: float = 2
+    initially_empty: bool = False
+
+    def geometry(self) -> Zone:
+        return Zone(self.name, self.vertices, self.deadband)
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     camera: str = Field(min_length=1, max_length=100)
-    gates: list[Gate] = Field(min_length=1, max_length=32)
+    gates: list[Gate] = Field(default_factory=list, max_length=32)
+    zones: list[Polygon] = Field(default_factory=list, max_length=32)
     method: str = Field(pattern="^(motion|sort|bytetrack)$")
     fps: float = Field(gt=0, le=120)
     classes: set[int] = Field(default_factory=lambda: set(CLASSES))
     confirm_crossing: int = Field(default=1, ge=1, le=5)
     detect_every: int = Field(default=1, ge=1, le=8)
+    detector_budget_hz: float | None = Field(default=None, ge=2.5, le=30)
+    adaptive_measurement_clock: bool = False
     suppress_cross_class_vehicles: bool = False
     group_enclosed_vehicles: bool = False
     expected_frames: int | None = Field(default=None, gt=0)
@@ -51,16 +67,23 @@ class Config(BaseModel):
 
     @model_validator(mode="after")
     def validate_geometry(self):
+        if not self.gates and not self.zones:
+            raise ValueError("configure at least one gate or zone")
         Counter(self.camera, tuple(g.geometry() for g in self.gates))
+        ZoneAnalytics(tuple(zone.geometry() for zone in self.zones))
         valid_entries = {None, "negative_to_positive", "positive_to_negative"}
         if any(g.entry not in valid_entries for g in self.gates):
             raise ValueError("invalid gate entry direction")
-        if self.initial_occupancy is not None and not all(g.entry for g in self.gates):
+        if self.initial_occupancy is not None and (not self.gates or not all(g.entry for g in self.gates)):
             raise ValueError("occupancy requires every gate's entry direction")
         if not self.classes or self.classes - CLASSES.keys():
             raise ValueError("invalid COCO class selection")
         if self.detect_every > 1 and (self.method == "motion" or self.detect_every/self.fps > .5):
             raise ValueError("box sampling interval must be at most 0.5 seconds")
+        if self.detector_budget_hz is not None and (self.method == "motion" or self.detect_every != 1):
+            raise ValueError("adaptive admission requires box tracking without fixed stride")
+        if self.adaptive_measurement_clock and self.detector_budget_hz is None:
+            raise ValueError("measurement clock requires adaptive admission")
         if self.group_enclosed_vehicles and self.suppress_cross_class_vehicles:
             raise ValueError("choose one vehicle suppression policy")
         return self
@@ -102,7 +125,7 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             progress: Callable[[int, float, int], None] | None = None,
             collect: bool = True, box_detector: BoxDetector | None = None,
             max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
-            detail_sink: TextIO | None = None):
+            detail_sink: TextIO | None = None, zone_sink: TextIO | None = None):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -119,13 +142,22 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
     tracker = Centroids() if config.method == "motion" else BoxTracker(config.method, config.fps)
     counter = Counter(config.camera, tuple(g.geometry() for g in config.gates),
                       confirm_crossing=config.confirm_crossing)
+    budget = config.detector_budget_hz
+    scheduler = BudgetScheduler(budget, counter.lines) if budget is not None else None
+    region_geometry = tuple(zone.geometry() for zone in config.zones)
+    regions = ZoneAnalytics(region_geometry) if region_geometry else None
+    if regions is not None:
+        for zone in config.zones:
+            if zone.initially_empty:
+                regions.reconcile(zone.name, set(), 0)
     occupancy = Occupancy(config.initial_occupancy, {g.name: g.entry for g in config.gates})
     source = iter(frames(video))
     writer = None
     records, timings = [], []
     previous = None
     dimensions = None
-    frame_count = event_count = detection_frames = 0
+    frame_count = event_count = detection_frames = zone_event_count = 0
+    measurement_index = 0
     stack = ExitStack()
     try:
         cached = stack.enter_context(open_cache(cache, digest(video))) if cache else None
@@ -148,12 +180,16 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             continuous = previous is None or stamp-previous <= max(0.5, 1.75/config.fps)
             if not continuous:
                 tracker.reset()
+                measurement_index = 0
                 counter.reset()
+                if budget is not None:
+                    scheduler = BudgetScheduler(budget, counter.lines)
                 if config.method == "motion":
                     detector = Motion()
             previous = stamp
             detect_start = perf_counter_ns()
-            sample = index % config.detect_every == 0
+            sample, decision = (scheduler.visit(stamp, image) if scheduler is not None
+                                else (index % config.detect_every == 0, "fixed"))
             if cached is not None:
                 decoded_boxes = read_boxes(next(cached, None), index, stamp)
                 detections = decoded_boxes if sample else ()
@@ -168,10 +204,19 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                 elif config.suppress_cross_class_vehicles:
                     detections = suppress_duplicates(detections)
             detected = perf_counter_ns()
-            observations = tracker.update(index, detections)
+            if config.adaptive_measurement_clock:
+                observations = tracker.update(measurement_index, detections) if sample else ()
+                measurement_index += sample
+            else:
+                observations = tracker.update(index, detections)
             tracked = perf_counter_ns()
-            events = counter.update(index, stamp, observations)
+            if scheduler is not None and sample:
+                scheduler.tracks = observations
+            events = counter.update(index, stamp, observations,
+                                    observed_frame=sample or scheduler is None)
             occupied = occupancy.update(events, continuous)
+            zone_events = regions.update(stamp, observations, continuous=continuous) if regions else ()
+            zone_event_count += len(zone_events)
             counted = perf_counter_ns()
             timing = (decoded-start, detected-decoded, tracked-detected, counted-tracked)
             if collect:
@@ -186,6 +231,10 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                     records.append(record)
                 if sink is not None:
                     sink.write(json.dumps(record)+"\n")
+            if zone_sink is not None:
+                for event in zone_events:
+                    zone_sink.write(json.dumps({"camera": config.camera,"epoch": counter.epoch,
+                                                 "frame": index, **asdict(event)})+"\n")
             events_written = perf_counter_ns()
             rendered = events_written
             if annotated or frame_sink is not None:
@@ -198,6 +247,9 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                 for gate in config.gates:
                     cv2.line(image, tuple(map(round, gate.start)), tuple(map(round, gate.end)),
                              (0, 255, 255), 2)
+                for zone in region_geometry:
+                    for a,b in zone.edges:
+                        cv2.line(image, tuple(map(round,a)), tuple(map(round,b)), (255,180,0), 2)
                 for obs in observations:
                     cv2.circle(image, tuple(map(round, obs.point)), 4, (0, 255, 0), -1)
                 label = f"Crossings: {event_count}   Occupancy: {occupied if occupied is not None else 'unknown'}"
@@ -223,7 +275,7 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                                    if sample and cached is None else {})
                 detail_sink.write(json.dumps({"frame": index, "source_time_s": stamp,
                                               "mode": "cache" if cached is not None else config.method,
-                                              "detector_sample": sample,
+                                              "detector_sample": sample, "schedule_decision": decision,
                                               "stages_ns": stages | detector_stages})+"\n")
 
         if cached is not None and next(cached, None) is not None:
@@ -237,5 +289,6 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
         raise ValueError("no decodable video frames")
     dropped = None if config.expected_frames is None else max(0, config.expected_frames-frame_count)
     return dict(events=records, stages_ns=timings, frames=frame_count, events_count=event_count,
-                detection_frames=detection_frames,
+                detection_frames=detection_frames, zone_events_count=zone_event_count,
+                zone_occupancy=regions.occupancy() if regions else {},
                 dropped_frames=dropped, occupancy=occupancy.value if dropped in (0, None) else None)

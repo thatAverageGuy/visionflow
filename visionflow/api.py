@@ -245,6 +245,9 @@ def create_app(settings: Settings, *, start_worker=True):
         for gate in config.gates:
             if any(not (0 <= x < w and 0 <= y < h) for x, y in (gate.start, gate.end)):
                 raise HTTPException(422, "gate endpoints must be inside the source frame")
+        for zone in config.zones:
+            if any(not (0 <= x < w and 0 <= y < h) for x, y in zone.vertices):
+                raise HTTPException(422, "zone vertices must be inside the source frame")
         config_data = config.model_dump(mode="json")
         config_data["classes"] = sorted(config.classes)
         job = workspace.submit(payload.video_id, payload.cache_id, config_data, payload.request_id, parent)

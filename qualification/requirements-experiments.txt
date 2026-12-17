@@ -1,0 +1,4 @@
+# Optional CPU research dependencies. The product lock remains unchanged.
+onnxruntime==1.23.2
+openvino==2025.4.0
+av==16.1.0

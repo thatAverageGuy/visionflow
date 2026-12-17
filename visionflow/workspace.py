@@ -44,6 +44,7 @@ ARTIFACTS = {
     "events.csv": "text/csv",
     "profile.jsonl": "application/x-ndjson",
     "profile_detail.jsonl": "application/x-ndjson",
+    "zone_events.jsonl": "application/x-ndjson",
     "manifest.json": "application/json",
 }
 

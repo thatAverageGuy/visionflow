@@ -18,6 +18,7 @@ from . import __version__
 from .detection import YoloX
 from .encoder import H264Encoder
 from .fingerprint import digest
+from .nanodet import NanoDet
 from .pipeline import Config, process
 from .workspace import ARTIFACTS, encode
 
@@ -103,17 +104,27 @@ def execute(request):
             raise ValueError(f"{kind} fingerprint changed after submission")
     inputs_verified = monotonic()
     backend = request.get("benchmark_backend")
-    detector = (YoloX(weights, runtime=backend["runtime"], input_size=backend.get("input_size", 640))
-                if backend is not None and weights is not None else None)
+    detector = None
+    if backend is not None and weights is not None:
+        threshold = backend.get("threshold", .1)
+        if not 0 < threshold < 1:
+            raise ValueError("invalid model confidence threshold")
+        if backend.get("model", "yolox") == "nanodet":
+            detector = NanoDet(weights, threshold, runtime=backend["runtime"])
+        elif backend.get("model", "yolox") == "yolox":
+            detector = YoloX(weights, threshold, runtime=backend["runtime"], input_size=backend.get("input_size", 640))
+        else:
+            raise ValueError("unsupported benchmark model")
     model_loaded = monotonic()
     with (
         (directory / "profile_detail.jsonl").open("x") as detail,
+        (directory / "zone_events.jsonl").open("x") as zones,
         (directory / "events.jsonl").open("x") as sink,
         (directory / "profile.jsonl").open("x") as timings,
         H264Encoder(directory / "annotated.mp4", config.fps) as encoder,
     ):
         result = process(video, config, cache=cache, weights=weights if detector is None else None,
-                         box_detector=detector, collect=False, detail_sink=detail,
+                         box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,
                          frame_sink=encoder, sink=sink, timing_sink=timings,
                          progress=progress, max_pixels=4096*2160)
         processing_complete = monotonic()
