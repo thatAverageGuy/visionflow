@@ -20,7 +20,7 @@ def version(name):
         return None
 
 
-def run_case(case, directory, repeat):
+def run_case(case, directory, repeat, prefix=()):
     output = directory / f"{repeat:02d}-{case['name']}"
     output.mkdir()
     source = Path(case["video"]).resolve()
@@ -39,7 +39,7 @@ def run_case(case, directory, repeat):
     path.write_text(encode(spec))
     started = monotonic()
     with (output / "worker.log").open("x") as log:
-        result = subprocess.run([sys.executable, "-m", "visionflow.execute", str(path), str(os.getpid())],
+        result = subprocess.run([*prefix, sys.executable, "-m", "visionflow.execute", str(path), str(os.getpid())],
                                 stdout=log, stderr=subprocess.STDOUT, check=False)
     wall = monotonic()-started
     manifest = output / "manifest.json"

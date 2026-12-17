@@ -23,6 +23,8 @@ def utilization(reader, device):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=range(1, 901), required=True)
+    parser.add_argument("--cpus", default="8", choices=("8", "8-9", "8-10", "8-11"),
+                        help="efficiency cores only; the default keeps the single-core profile")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if not args.command:
@@ -80,7 +82,7 @@ def main():
                 raise SystemExit("GPU driver fault stopped the run")
 
         check()
-        result = run_guarded(["taskset", "-c", "8", *args.command], check)
+        result = run_guarded(["taskset", "-c", args.cpus, *args.command], check)
         check(force=True)
         return result
     finally:
