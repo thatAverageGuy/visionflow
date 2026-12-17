@@ -2,6 +2,7 @@
 from collections import Counter
 import csv
 import ctypes
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -123,8 +124,9 @@ def execute(request):
         (directory / "zone_events.jsonl").open("x") as zones,
         (directory / "events.jsonl").open("x") as sink,
         (directory / "profile.jsonl").open("x") as timings,
-        H264Encoder(directory / "annotated.mp4", config.fps,
-                    request.get("encoder", "libx264")) as encoder,
+        (nullcontext() if request.get("encoder") == "none" else
+         H264Encoder(directory / "annotated.mp4", config.fps,
+                     request.get("encoder", "libx264"))) as encoder,
     ):
         result = process(video, config, cache=cache, weights=weights if detector is None else None,
                          box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,
@@ -140,7 +142,8 @@ def execute(request):
                    counts=summarize_events(directory), wall_seconds=monotonic()-start,
                    peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     files = {name: {"bytes": (directory / name).stat().st_size, "sha256": digest(directory / name)}
-             for name in ARTIFACTS if name != "manifest.json"}
+             for name in ARTIFACTS if name != "manifest.json"
+             and not (name == "annotated.mp4" and request.get("encoder") == "none")}
     summary["wall_seconds"] = monotonic()-start
     summary["lifecycle_seconds"] = dict(
         input_verification=inputs_verified-start, explicit_model_load=model_loaded-inputs_verified,
