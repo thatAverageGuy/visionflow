@@ -132,3 +132,14 @@ direction, with no false or missed events. Its crossing times run a median
 This is AI review of a previously exposed development clip, not independent
 human qualification. The Tokyo clip turned out to be an edited montage and was
 excluded. See [AI-REVIEW.md](qualification/AI-REVIEW.md).
+
+Follow-up engineering on the same day:
+- **Bottom-edge anchor for vehicles.** All 7 Ottawa crossings now land within
+  0.15 s of the review labels.
+- **960-pixel long-range mode.** Distant-pedestrian recall rose from 0.31–0.38
+  to 0.62–0.63 on held-out PIE, at 2× detector cost. It is cheaper than tiling.
+- **Appearance re-association of hidden objects.** It helped on development
+  data but made no measurable difference on held-out data, so it stays opt-in.
+
+Every candidate clip for more event review had camera motion, so review volume
+is limited by footage, not by tooling.
