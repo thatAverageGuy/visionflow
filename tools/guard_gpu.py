@@ -12,6 +12,14 @@ import pynvml as nv
 from guard import read, run_guarded
 
 
+def utilization(reader, device):
+    try:
+        value, _ = reader(device)
+    except nv.NVMLError_NotSupported:
+        return None
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=range(1, 121), required=True)
@@ -55,6 +63,9 @@ def main():
             print(json.dumps(dict(monotonic=now, gpu_c=temperature, cpu_mC=cpu_temp,
                                   event_mask=reasons, vram_bytes=nv.nvmlDeviceGetMemoryInfo(gpu).used,
                                   gpu_utilization=usage.gpu,
+                                  decoder_utilization=utilization(nv.nvmlDeviceGetDecoderUtilization, gpu),
+                                  encoder_utilization=utilization(nv.nvmlDeviceGetEncoderUtilization, gpu),
+                                  graphics_clock_mhz=nv.nvmlDeviceGetClockInfo(gpu, nv.NVML_CLOCK_GRAPHICS),
                                   power_mw_raw=nv.nvmlDeviceGetPowerUsage(gpu),
                                   compute_pids=[p.pid for p in nv.nvmlDeviceGetComputeRunningProcesses(gpu)])),
                   flush=True)

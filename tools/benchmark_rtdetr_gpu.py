@@ -9,7 +9,7 @@ from time import perf_counter_ns
 import cv2
 from PIL import Image
 import torch
-from transformers import RTDetrImageProcessor, RTDetrV2ForObjectDetection
+from transformers import RTDetrImageProcessor, RtDetrV2ForObjectDetection
 
 
 def main():
@@ -21,13 +21,15 @@ def main():
     parser.add_argument("--pinned", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
     cv2.setNumThreads(1)
     cv2.ocl.setUseOpenCL(False)
     started = perf_counter_ns()
     torch.cuda.init()
     initialized = perf_counter_ns()
     processor = RTDetrImageProcessor.from_pretrained(args.model, local_files_only=True)
-    model = RTDetrV2ForObjectDetection.from_pretrained(args.model, local_files_only=True).eval().cuda()
+    model = RtDetrV2ForObjectDetection.from_pretrained(args.model, local_files_only=True).eval().cuda()
     torch.cuda.synchronize()
     loaded = perf_counter_ns()
     print(json.dumps(dict(kind="startup", torch=torch.__version__, precision=args.precision,
