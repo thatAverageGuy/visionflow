@@ -18,6 +18,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--batch", type=int, choices=(1, 2, 4), required=True)
     parser.add_argument("--precision", choices=("fp32", "fp16"), required=True)
+    parser.add_argument("--pinned", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
     cv2.setNumThreads(1)
@@ -30,7 +31,7 @@ def main():
     torch.cuda.synchronize()
     loaded = perf_counter_ns()
     print(json.dumps(dict(kind="startup", torch=torch.__version__, precision=args.precision,
-                          batch=args.batch, cuda_init_ns=initialized-started, model_load_ns=loaded-initialized)),
+                          batch=args.batch, pinned=args.pinned, cuda_init_ns=initialized-started, model_load_ns=loaded-initialized)),
           flush=True)
 
     for repeat in range(2):
@@ -50,7 +51,10 @@ def main():
                 images = [Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)) for frame in frames]
                 inputs = processor(images, return_tensors="pt")["pixel_values"]
                 processed = perf_counter_ns()
-                inputs = inputs.cuda()
+                if args.pinned:
+                    inputs = inputs.pin_memory()
+                staged = perf_counter_ns()
+                inputs = inputs.cuda(non_blocking=args.pinned)
                 torch.cuda.synchronize()
                 copied = perf_counter_ns()
                 precision = (torch.autocast("cuda", dtype=torch.float16)
@@ -68,7 +72,8 @@ def main():
                 done = perf_counter_ns()
                 print(json.dumps(dict(kind="batch", repeat=repeat, first_frame=index, count=args.batch,
                                       decode_ns=decoded-start, preprocess_ns=processed-decoded,
-                                      host_to_device_ns=copied-processed, inference_ns=inferred-copied,
+                                      host_staging_ns=staged-processed, host_to_device_ns=copied-staged,
+                                      inference_ns=inferred-copied,
                                       postprocess_and_download_ns=done-inferred, total_ns=done-start,
                                       detections=detections,
                                       torch_peak_bytes=torch.cuda.max_memory_allocated())), flush=True)
