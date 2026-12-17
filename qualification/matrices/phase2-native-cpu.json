@@ -1,0 +1,145 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "tiny-ort",
+      "video": "local/production-corpus/ottawa.webm",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ]
+      },
+      "max_frames": 12
+    },
+    {
+      "name": "tiny-openvino",
+      "video": "local/production-corpus/ottawa.webm",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ]
+      },
+      "max_frames": 12
+    },
+    {
+      "name": "fp32-ort",
+      "video": "local/production-corpus/ottawa.webm",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ]
+      },
+      "max_frames": 12
+    },
+    {
+      "name": "fp32-openvino",
+      "video": "local/production-corpus/ottawa.webm",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "yolox",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ]
+      },
+      "max_frames": 12
+    }
+  ]
+}
