@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import cv2
 
-from cache import Box
+from .cache import Box
 
 ENCLOSED_VEHICLE_CLASSES = frozenset({2, 5, 7})
 # Synthetic category distinct from native COCO classes.

@@ -1,0 +1,154 @@
+"""Isolated subprocess entry point for one recorded-video job."""
+from collections import Counter
+import csv
+import ctypes
+import json
+import os
+from pathlib import Path
+import random
+import resource
+import signal
+from statistics import median
+import sys
+from time import monotonic
+
+import cv2
+
+from . import __version__
+from .encoder import H264Encoder
+from .fingerprint import digest
+from .pipeline import Config, process
+from .workspace import ARTIFACTS, encode
+
+
+def write_atomic(path: Path, record):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(encode(record)+"\n")
+    temporary.replace(path)
+
+
+def stage_report(path):
+    """Exact totals and a reproducible, bounded reservoir for percentiles."""
+    rng = random.Random(341)
+    times, sample = [0] * 4, []
+    count = 0
+    with path.open() as source:
+        for count, row in enumerate(source, 1):
+            timing = json.loads(row)
+            for i, value in enumerate(timing):
+                times[i] += value
+            if len(sample) < 2048:
+                sample.append(timing)
+            else:
+                index = rng.randrange(count)
+                if index < len(sample):
+                    sample[index] = timing
+    stages = {}
+    for name, values, total in zip(
+        ("decode", "detect", "track", "count"), zip(*sample, strict=True), times, strict=True
+    ):
+        ordered = sorted(values)
+        stages[name] = {"mean_ms": total/count/1e6, "p50_ms": median(ordered)/1e6,
+                        "p95_ms": ordered[(95*len(ordered)+99)//100-1]/1e6}
+    return {"stage_latency": stages, "profile_sample_frames": len(sample),
+            "core_fps": count*1e9/sum(times)}
+
+
+def csv_cell(value):
+    # Spreadsheet formula prefixes can be embedded in camera or gate names.
+    return "'"+value if isinstance(value, str) and value.lstrip().startswith(
+        ("=", "+", "-", "@")) else value
+
+
+def summarize_events(directory):
+    counts = Counter()
+    fields = ("camera", "epoch", "track", "line", "direction", "frame", "time",
+              "crossing_time", "confidence", "category", "occupancy")
+    with (directory / "events.jsonl").open() as source, (directory / "events.csv").open("w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(fields)
+        for line in source:
+            event = json.loads(line)
+            counts[event["line"], event["direction"], event["category"]] += 1
+            writer.writerow([csv_cell(event[field]) for field in fields])
+    return [dict(gate=gate, direction=direction, category=category, count=count)
+            for (gate, direction, category), count in sorted(counts.items())]
+
+
+def execute(request):
+    directory = Path(request["output"])
+    config = Config.model_validate(request["config"])
+    progress_path = directory / "progress.json"
+    last_report = -1.0
+    start = monotonic()
+
+    def progress(frames, timestamp, events):
+        nonlocal last_report
+        now = monotonic()
+        if events > 250_000:
+            raise ValueError("video exceeded the event limit")
+        if frames > request["max_frames"]:
+            raise ValueError("video exceeded the configured frame limit")
+        if now-last_report >= .2:
+            write_atomic(progress_path, dict(phase="analyzing", frames=frames,
+                                             source_time=timestamp, events=events))
+            last_report = now
+
+    video = Path(request["video"])
+    cache = Path(request["cache"]) if request["cache"] else None
+    weights = Path(request["weights"]) if request["weights"] else None
+    for kind, path in (("video", video), ("cache", cache), ("weights", weights)):
+        if path is not None and digest(path) != request["inputs"][kind]:
+            raise ValueError(f"{kind} fingerprint changed after submission")
+    with (
+        (directory / "events.jsonl").open("x") as sink,
+        (directory / "profile.jsonl").open("x") as timings,
+        H264Encoder(directory / "annotated.mp4", config.fps) as encoder,
+    ):
+        result = process(video, config, cache=cache, weights=weights, collect=False,
+                         frame_sink=encoder, sink=sink, timing_sink=timings,
+                         progress=progress, max_pixels=4096*2160)
+        write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
+                                         events=result["events_count"]))
+    summary = {key: value for key, value in result.items() if key not in {"stages_ns", "events"}}
+    summary.update(stage_report(directory / "profile.jsonl"),
+                   counts=summarize_events(directory), wall_seconds=monotonic()-start,
+                   peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    files = {name: {"bytes": (directory / name).stat().st_size, "sha256": digest(directory / name)}
+             for name in ARTIFACTS if name != "manifest.json"}
+    write_atomic(directory / "manifest.json",
+                 dict(schema="visionflow.run/v1", job_id=request["job_id"],
+                      software={"visionflow": __version__, "opencv": cv2.__version__},
+                      inputs=request["inputs"], config=request["config"],
+                      summary=summary, artifacts=files))
+
+
+def main():
+    # The child exits if its local supervisor disappears unexpectedly on Linux.
+    def stop(_signal, _frame):
+        raise SystemExit(143)
+
+    signal.signal(signal.SIGTERM, stop)
+    expected_parent = int(sys.argv[2])
+    if sys.platform == "linux":
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(1, signal.SIGTERM, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "could not register worker death signal")
+        if os.getppid() != expected_parent:
+            return 2
+    request = json.loads(Path(sys.argv[1]).read_text())
+    try:
+        execute(request)
+    except (ValueError, KeyError, TypeError) as exc:
+        # Type/format errors are useful in the operator UI; suppress host paths.
+        name = type(exc).__name__
+        message = str(exc).splitlines()[0] if str(exc) else name
+        if "/" in message or "\\" in message or isinstance(exc, (KeyError, TypeError)):
+            message = "Invalid source or detection cache format"
+        write_atomic(Path(request["output"]) / "error.json", {"error": message[:200]})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

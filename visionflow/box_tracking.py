@@ -3,8 +3,8 @@ import numpy as np
 import supervision as sv
 from trackers import ByteTrackTracker, SORTTracker
 
-from cache import Box
-from core import Observation
+from .cache import Box
+from .core import Observation
 
 
 class BoxTracker:

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101820">
+<title>VisionFlow · Video analytics workspace</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="VisionFlow home"><span class="brand-mark" aria-hidden="true"></span>VisionFlow</a>
+  <span class="top-label">Video analytics workspace</span>
+  <a class="api-link" href="/openapi.json" target="_blank" rel="noopener">API schema ↗</a>
+</header>
+<div class="shell">
+  <aside class="rail" aria-label="Runs">
+    <button class="primary wide" id="new-run">＋ New analysis</button>
+    <div class="rail-heading"><h2>Runs</h2><span id="run-total"></span></div>
+    <div id="run-list" class="run-list"></div>
+    <button type="button" id="older-runs" class="quiet wide" hidden>Load older runs</button>
+  </aside>
+  <main>
+    <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
+    <section id="editor">
+      <div class="view-head"><div><p class="kicker">RECORDED VIDEO</p><h1>New analysis</h1></div></div>
+      <div class="layout">
+        <section class="panel preview-panel" aria-label="Source preview">
+          <div class="panel-head"><h2>Source preview</h2><span id="source-meta" class="muted"></span></div>
+          <div id="stage" class="stage">
+            <div id="empty-source" class="empty">
+              <span class="empty-icon" aria-hidden="true">▷</span>
+              <strong>Add a recording</strong>
+              <span>Use a local clip or the built-in crossing fixture.</span>
+              <button class="secondary" type="button" id="sample">Load sample clip</button>
+            </div>
+            <div id="preview" class="preview" hidden>
+              <img id="poster" alt="First frame of the selected video">
+              <canvas id="gate-canvas" aria-label="Click two points on the frame to place a gate"></canvas>
+            </div>
+          </div>
+          <div class="panel-foot">
+            <span id="drawing-hint">Select a recording to place counting gates.</span>
+            <button type="button" class="quiet" id="add-gate" disabled>＋ Add gate</button>
+          </div>
+          <div id="gate-list" class="gate-list"></div>
+        </section>
+        <form id="run-form" class="panel">
+          <div class="panel-head"><h2>Run settings</h2></div>
+          <div class="form-body">
+            <label>Recording<select id="source"><option value="">Select a recording</option></select></label>
+            <label class="button-file secondary">Upload video<input type="file" id="video-file" accept=".avi,.mp4,.mov,.webm,.mkv"></label>
+            <label>Camera name<input id="camera" maxlength="100" placeholder="e.g. Loading lane" required></label>
+            <label>Tracker<select id="method"><option value="motion">Background motion</option><option value="sort">YOLOX + SORT</option><option value="bytetrack">YOLOX + ByteTrack</option></select></label>
+            <div id="model-options" class="form-body flush" hidden>
+              <label>Detection cache<select id="cache"><option value="">Use configured model</option></select></label>
+              <label class="button-file secondary">Upload cache<input type="file" id="cache-file" accept=".json,.jsonl"></label>
+              <label class="check"><input type="checkbox" id="group-vehicles"> Group cars, buses and trucks</label>
+              <label>Analyze every N frames<input type="number" id="stride" min="1" max="8" value="1"></label>
+            </div>
+            <div class="two"><label>Source FPS<input type="number" id="fps" min="0.001" max="120" step="any" value="20" required></label>
+            <label>Initial occupancy<input type="number" id="occupancy" min="0" placeholder="Unknown"></label></div>
+            <label>Crossing confirmation<select id="confirm"><option value="1">1 observation</option><option value="2">2 observations</option><option value="3">3 observations</option></select></label>
+            <button class="primary wide" id="submit" type="submit">Queue analysis <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <section id="detail" hidden>
+      <div class="view-head"><div><p class="kicker" id="job-method"></p><h1 id="job-title"></h1></div><span class="status" id="job-status"></span></div>
+      <div class="metrics" id="metrics"></div>
+      <div id="job-progress" class="panel progress-panel" hidden>
+        <div><h2 id="progress-title">Analyzing recording</h2><p id="progress-text" class="muted"></p></div>
+        <button type="button" class="secondary" id="job-action" hidden></button>
+      </div>
+      <div id="results" class="layout results" hidden>
+        <section class="panel preview-panel">
+          <div class="panel-head"><h2>Annotated recording</h2><div id="downloads" class="downloads"></div></div>
+          <video id="playback" controls preload="metadata"></video>
+          <div class="timeline" id="timeline" aria-label="Crossing timeline"></div>
+          <div class="panel-head breakdown"><h2>Gate totals</h2></div>
+          <div id="counts"></div>
+          <div class="panel-head breakdown"><h2>Compare runs</h2></div>
+          <div class="filter">
+            <label>Baseline <select id="comparison"><option value="">Choose a completed run</option></select></label>
+          </div>
+          <div id="comparison-result"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>Crossing review</h2><span class="muted" id="event-count"></span></div>
+          <div class="filter"><label>Direction <select id="direction"><option value="">Both directions</option><option value="negative_to_positive">Negative to positive</option><option value="positive_to_negative">Positive to negative</option></select></label></div>
+          <div id="event-list" class="event-list"></div>
+          <button type="button" class="quiet wide" id="more-events" hidden>Load more events</button>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

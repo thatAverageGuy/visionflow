@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from math import dist
 
-from core import Observation, Point
+from .core import Observation, Point
 
 
 @dataclass(frozen=True)

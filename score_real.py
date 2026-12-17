@@ -6,33 +6,11 @@ import os
 from pathlib import Path
 import random
 import resource
-from statistics import mean
 
-from pipeline import Config, process
+from visionflow.pipeline import Config, process
 
-DIRECTIONS = ("negative_to_positive", "positive_to_negative")
+from visionflow.metrics import DIRECTIONS, match, summarize
 METHODS = ("motion", "sort", "bytetrack")
-
-
-def match(expected, predicted, tolerance):
-    actual = iter(sorted(expected))
-    target = next(actual, None)
-    tp = 0
-    for timestamp in sorted(predicted):
-        while target is not None and target < timestamp-tolerance:
-            target = next(actual, None)
-        if target is not None and abs(target-timestamp) <= tolerance:
-            tp += 1
-            target = next(actual, None)
-    return tp, len(predicted)-tp, len(expected)-tp
-
-
-def summarize(counts):
-    tp, fp, fn = map(sum, zip(*counts, strict=True))
-    return dict(tp=tp, fp=fp, fn=fn, precision=tp/(tp+fp) if tp+fp else None,
-                recall=tp/(tp+fn) if tp+fn else None,
-                f1=2*tp/(2*tp+fp+fn) if tp+fp+fn else None,
-                signed_error=fp-fn, mae=mean(abs(b-c) for _, b, c in counts))
 
 
 def bootstrap(by_clip):

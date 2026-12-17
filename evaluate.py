@@ -11,9 +11,9 @@ from time import perf_counter_ns
 import cv2
 import numpy as np
 
-from core import Counter, Line
-from tracking import Centroids, Detection
-from video import Motion, frames
+from visionflow.core import Counter, Line
+from visionflow.tracking import Centroids, Detection
+from visionflow.video import Motion, frames
 
 FPS = 20
 LINE = Line("gate", (80, 10), (80, 90))

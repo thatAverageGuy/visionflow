@@ -6,7 +6,7 @@ from typing import Protocol
 import cv2
 from numpy import ndarray
 
-from tracking import Detection
+from .tracking import Detection
 
 
 class Detector(Protocol):
@@ -30,7 +30,8 @@ class Motion:
 
 
 def frames(path: Path) -> Iterator[tuple[int, float, ndarray]]:
-    capture = cv2.VideoCapture(str(path))
+    capture = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
+    capture.set(cv2.CAP_PROP_ORIENTATION_AUTO, 0)
     try:
         if not capture.isOpened():
             raise OSError(f"could not open {path}")

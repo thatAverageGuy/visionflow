@@ -1,10 +1,14 @@
 FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY requirements-demo.txt .
-RUN pip install --no-cache-dir -r requirements-demo.txt
-COPY server.py demo.html ./
-RUN useradd --system --uid 10001 visionflow
+COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
+COPY requirements-product.txt .
+RUN uv pip sync --system --no-cache requirements-product.txt
+COPY pyproject.toml README.md ./
+COPY visionflow ./visionflow
+RUN uv pip install --system --no-cache --no-deps . && useradd --system --uid 10001 visionflow && mkdir /data && chown visionflow /data
 USER visionflow
-ENV VISIONFLOW_RUN=/data
+VOLUME ["/data"]
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "server:app", "--host", "0.0.0.0", "--ws-max-size", "4096", "--ws-max-queue", "4"]
+HEALTHCHECK --interval=30s --timeout=3s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+ENTRYPOINT ["visionflow", "serve", "--listen", "0.0.0.0", "--workspace", "/data"]

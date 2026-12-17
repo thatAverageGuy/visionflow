@@ -1,5 +1,11 @@
 # VisionFlow
 
+VisionFlow is a local recorded-video analytics workspace and Python toolkit.
+It provides persistent jobs, gate editing, annotated playback, event review,
+run comparison, and reproducible export. Start with [VisionFlow Workspace](WORKSPACE.md).
+
+## Engineering fixtures
+
 CPU-only directional crossing experiments for recorded video. The synthetic
 suite generates four 160×100 MJPG clips with independently declared event
 labels and emits frame-by-frame timing, events, clip hashes, and scores.
@@ -76,7 +82,7 @@ one outbound record in flight. Canceling a connection stops its sender; the
 UI retains at most 250 rows. The run files should remain immutable while served.
 
 ```sh
-docker build -t visionflow-local .
+docker build -f Dockerfile.demo -t visionflow-local .
 docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/local/demo:/data:ro" visionflow-local
 ```
 

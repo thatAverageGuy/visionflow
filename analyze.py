@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from pipeline import Config, process
+from visionflow.pipeline import Config, process
 
 
 def main():

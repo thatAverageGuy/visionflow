@@ -35,3 +35,20 @@ screen. Grouping car, bus and truck association eliminated three duplicate
 events while preserving all three true events. See [vehicle quality](VEHICLE_QUALITY.md).
 The original held-out baseline and limited sample size continue to inform
 the scope of any pilot.
+
+## Product workspace
+
+The local product brings ingestion, camera and gate configuration, queueing,
+verified artifacts, timestamped playback, and human review into one
+persistent workspace. Its Python library exposes detector adapters and
+streaming sinks. Its API separates immutable measured events from
+revisioned review judgments. Raw event exports can be evaluated against
+independent labels with the packaged assessment command.
+
+The same archived detector boxes were replayed as three durable jobs on
+the 60-frame daylight trace. Class-separated SORT emitted five events
+against two labels. Grouped SORT returned both expected events. Grouped
+SORT with every second frame sampled returned zero events. That last run
+processed fewer detector frames and revealed an accuracy cost of aggressive
+sampling. Full cadence remains the default. The dataset and scope limits
+for the independent vehicle study are in [VEHICLE_QUALITY.md](VEHICLE_QUALITY.md).

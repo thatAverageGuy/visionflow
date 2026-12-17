@@ -6,10 +6,10 @@ from pathlib import Path
 
 import cv2
 
-from cache import load_mot_detections
-from core import Counter, Line
-from tracking import Centroids
-from video import Motion, frames
+from visionflow.cache import load_mot_detections
+from visionflow.core import Counter, Line
+from visionflow.tracking import Centroids
+from visionflow.video import Motion, frames
 
 
 def main():

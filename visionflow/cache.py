@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 
-from tracking import Detection
+from .tracking import Detection
 
 
 @dataclass(frozen=True)

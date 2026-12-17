@@ -4,14 +4,14 @@ import json
 from fastapi.testclient import TestClient
 import pytest
 
-from box_tracking import BoxTracker
-from cache import Box
-from core import Event
+from visionflow.box_tracking import BoxTracker
+from visionflow.cache import Box
+from visionflow.core import Event
 from evaluate import fixture
-from pipeline import Config, Occupancy, process
+from visionflow.pipeline import Config, Occupancy, process
 from score_real import match, summarize
 from server import create_app, replay
-from video import frames
+from visionflow.video import frames
 
 
 @pytest.mark.parametrize("method", ["sort", "bytetrack"])
@@ -113,7 +113,7 @@ def test_cancel_blocked_replay(tmp_path):
 def test_detector_maps_boxes_and_filters_classes(monkeypatch):
     import cv2
     import numpy as np
-    from detection import YoloX
+    from visionflow.detection import YoloX
 
     class Network:
         def setPreferableBackend(self, value):
@@ -139,8 +139,8 @@ def test_detector_maps_boxes_and_filters_classes(monkeypatch):
 
 
 def test_follow_up_rejects_one_frame_reversal_and_vehicle_duplicate():
-    from core import Counter, Line, Observation
-    from pipeline import suppress_duplicates
+    from visionflow.core import Counter, Line, Observation
+    from visionflow.pipeline import suppress_duplicates
 
     counter = Counter("cam", (Line("g", (0, 0), (0, 10)),), confirm_crossing=2)
     for frame, x in enumerate((-5, 4, -5, 4)):
@@ -152,7 +152,7 @@ def test_follow_up_rejects_one_frame_reversal_and_vehicle_duplicate():
 
 
 def test_confirmation_outlives_old_side_after_valid_intersection():
-    from core import Counter, Line, Observation
+    from visionflow.core import Counter, Line, Observation
 
     counter = Counter("cam", (Line("g", (0, 0), (0, 10)),), confirm_crossing=2)
     assert not counter.update(0, 0, (Observation(1, (-5, 5)),))
@@ -163,7 +163,7 @@ def test_confirmation_outlives_old_side_after_valid_intersection():
 
 
 def test_vehicle_id_survives_label_flip_and_other_classes_are_preserved():
-    from vehicle_tracking import ENCLOSED_VEHICLE, group_enclosed_vehicles
+    from visionflow.vehicle_tracking import ENCLOSED_VEHICLE, group_enclosed_vehicles
 
     tracker = BoxTracker("sort", 5)
     for frame, category in enumerate((2, 7, 5, 2)):
@@ -179,7 +179,7 @@ def test_vehicle_id_survives_label_flip_and_other_classes_are_preserved():
 
 
 def test_crossing_time_uses_source_interval_and_keeps_confirmation_time():
-    from core import Counter, Line, Observation
+    from visionflow.core import Counter, Line, Observation
 
     counter = Counter("cam", (Line("g", (0, 0), (0, 10)),), confirm_crossing=2)
     assert not counter.update(0, 1.0, (Observation(1, (-6, 5)),))

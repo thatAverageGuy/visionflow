@@ -1,9 +1,9 @@
 import cv2
 import pytest
 
-from core import Counter, Line, Observation
+from visionflow.core import Counter, Line, Observation
 from evaluate import CLIPS, fixture, run, scores
-from tracking import Centroids, Detection
+from visionflow.tracking import Centroids, Detection
 
 
 def counter():
@@ -109,7 +109,7 @@ def test_centroid_prediction_recovers_crossing_on_identical_inputs(tmp_path):
 
 
 def test_mot_cache_keeps_boxes_scores_and_source_indices(tmp_path):
-    from cache import load_mot_detections
+    from visionflow.cache import load_mot_detections
 
     path = tmp_path / "det.txt"
     path.write_text("3,-1,1,2,10,8,.7,-1,-1,-1\n1,-1,5,6,2,2,.9,-1,-1,-1\n")
@@ -122,7 +122,7 @@ def test_mot_cache_keeps_boxes_scores_and_source_indices(tmp_path):
                                  "1,-1,1,2,-2,8,.7,-1,-1,-1",
                                  "1,-1,1,2,10,8,nan,-1,-1,-1"])
 def test_mot_cache_rejects_invalid_input(tmp_path, row):
-    from cache import load_mot_detections
+    from visionflow.cache import load_mot_detections
 
     path = tmp_path / "det.txt"
     path.write_text(row)

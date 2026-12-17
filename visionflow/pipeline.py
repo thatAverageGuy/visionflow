@@ -1,26 +1,31 @@
 """Configured local recorded-video analysis with annotated and JSONL outputs."""
+from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 import json
 from math import isfinite
 from pathlib import Path
 from time import perf_counter_ns
+from typing import Protocol, TextIO
 
 import cv2
+from numpy import ndarray
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from box_tracking import BoxTracker
-from cache import Box
-from core import Counter, Event, Line
-from detection import CLASSES, YoloX
-from generate_cache import digest
-from tracking import Centroids
-from vehicle_tracking import group_enclosed_vehicles
-from video import Motion, frames
+from .box_tracking import BoxTracker
+from .cache import Box
+from .core import Counter, Event, Line
+from .detection import CLASSES, YoloX
+from .fingerprint import digest
+from .replay_cache import open_cache, read_boxes
+from .tracking import Centroids
+from .vehicle_tracking import group_enclosed_vehicles
+from .video import Motion, frames
 
 
 class Gate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=100)
     start: tuple[float, float]
     end: tuple[float, float]
     deadband: float = 2
@@ -32,12 +37,13 @@ class Gate(BaseModel):
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    camera: str = Field(min_length=1)
-    gates: list[Gate] = Field(min_length=1)
+    camera: str = Field(min_length=1, max_length=100)
+    gates: list[Gate] = Field(min_length=1, max_length=32)
     method: str = Field(pattern="^(motion|sort|bytetrack)$")
     fps: float = Field(gt=0, le=120)
     classes: set[int] = Field(default_factory=lambda: set(CLASSES))
     confirm_crossing: int = Field(default=1, ge=1, le=5)
+    detect_every: int = Field(default=1, ge=1, le=8)
     suppress_cross_class_vehicles: bool = False
     group_enclosed_vehicles: bool = False
     expected_frames: int | None = Field(default=None, gt=0)
@@ -53,6 +59,8 @@ class Config(BaseModel):
             raise ValueError("occupancy requires every gate's entry direction")
         if not self.classes or self.classes - CLASSES.keys():
             raise ValueError("invalid COCO class selection")
+        if self.detect_every > 1 and (self.method == "motion" or self.detect_every/self.fps > .5):
+            raise ValueError("box sampling interval must be at most 0.5 seconds")
         if self.group_enclosed_vehicles and self.suppress_cross_class_vehicles:
             raise ValueError("choose one vehicle suppression policy")
         return self
@@ -84,21 +92,29 @@ def suppress_duplicates(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
     return people + tuple(vehicles[int(index)] for index in keep)
 
 
+class BoxDetector(Protocol):
+    def detect(self, image: ndarray) -> tuple[Box, ...]: ...
+
+
 def process(video: Path, config: Config, *, cache: Path | None = None,
             weights: Path | None = None, annotated: Path | None = None,
-            sink=None):
-    if config.method == "motion" and (cache or weights):
+            sink: TextIO | None = None, timing_sink: TextIO | None = None,
+            progress: Callable[[int, float, int], None] | None = None,
+            collect: bool = True, box_detector: BoxDetector | None = None,
+            max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None):
+    """Analyze a source; use sinks with collect=False for long-running jobs."""
+    choices = sum(item is not None for item in (cache, weights, box_detector))
+    if config.method == "motion" and choices:
         raise ValueError("motion accepts raw video only")
-    if config.method != "motion" and bool(cache) == bool(weights):
-        raise ValueError("box tracking requires exactly one of cache or weights")
+    if config.method != "motion" and choices != 1:
+        raise ValueError("box tracking requires one of cache, weights, or a detector")
+    if annotated and frame_sink is not None:
+        raise ValueError("use either a file output or a frame sink")
     if annotated and annotated.resolve() == video.resolve():
         raise ValueError("annotated output must differ from input")
     cv2.setNumThreads(1)
     cv2.ocl.setUseOpenCL(False)
-    cached = json.loads(cache.read_text()) if cache else None
-    if cached is not None and cached["video_sha256"] != digest(video):
-        raise ValueError("detection cache video hash mismatch")
-    detector = Motion() if config.method == "motion" else YoloX(weights) if weights else None
+    detector = Motion() if config.method == "motion" else YoloX(weights) if weights else box_detector
     tracker = Centroids() if config.method == "motion" else BoxTracker(config.method, config.fps)
     counter = Counter(config.camera, tuple(g.geometry() for g in config.gates),
                       confirm_crossing=config.confirm_crossing)
@@ -107,7 +123,11 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
     writer = None
     records, timings = [], []
     previous = None
+    dimensions = None
+    frame_count = event_count = detection_frames = 0
+    stack = ExitStack()
     try:
+        cached = stack.enter_context(open_cache(cache, digest(video))) if cache else None
         while True:
             start = perf_counter_ns()
             row = next(source, None)
@@ -115,6 +135,13 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             if row is None:
                 break
             index, stamp, image = row
+            if max_pixels is not None and image.shape[0]*image.shape[1] > max_pixels:
+                raise ValueError("decoded frame exceeds the configured pixel limit")
+            if annotated or frame_sink is not None:
+                if dimensions is None:
+                    dimensions = image.shape[:2]
+                elif image.shape[:2] != dimensions:
+                    raise ValueError("source frame dimensions changed during the run")
             if not isfinite(stamp):
                 raise ValueError("invalid decoder timestamp")
             continuous = previous is None or stamp-previous <= max(0.5, 1.75/config.fps)
@@ -124,15 +151,13 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                 if config.method == "motion":
                     detector = Motion()
             previous = stamp
+            sample = index % config.detect_every == 0
             if cached is not None:
-                if index >= len(cached["rows"]):
-                    raise ValueError("detection cache ended before video")
-                item = cached["rows"][index]
-                if item["frame"] != index or abs(item["time"]-stamp) > 1e-6:
-                    raise ValueError(f"detection cache alignment error: frame {index}")
-                detections = tuple(Box(**box) for box in item["boxes"])
+                decoded_boxes = read_boxes(next(cached, None), index, stamp)
+                detections = decoded_boxes if sample else ()
             else:
-                detections = detector.detect(image)
+                detections = detector.detect(image) if sample else ()
+            detection_frames += sample
             if config.method != "motion":
                 detections = tuple(box for box in detections if box.category in config.classes)
                 if config.group_enclosed_vehicles:
@@ -145,14 +170,21 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             events = counter.update(index, stamp, observations)
             occupied = occupancy.update(events, continuous)
             counted = perf_counter_ns()
-            timings.append((decoded-start, detected-decoded, tracked-detected, counted-tracked))
+            timing = (decoded-start, detected-decoded, tracked-detected, counted-tracked)
+            if collect:
+                timings.append(timing)
+            if timing_sink is not None:
+                timing_sink.write(json.dumps(timing)+"\n")
+            frame_count += 1
+            event_count += len(events)
             for event in events:
                 record = asdict(event) | {"occupancy": occupied}
-                records.append(record)
+                if collect:
+                    records.append(record)
                 if sink is not None:
                     sink.write(json.dumps(record)+"\n")
-            if annotated:
-                if writer is None:
+            if annotated or frame_sink is not None:
+                if annotated and writer is None:
                     h, w = image.shape[:2]
                     writer = cv2.VideoWriter(str(annotated), cv2.VideoWriter_fourcc(*"mp4v"),
                                              config.fps, (w, h))
@@ -163,17 +195,24 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                              (0, 255, 255), 2)
                 for obs in observations:
                     cv2.circle(image, tuple(map(round, obs.point)), 4, (0, 255, 0), -1)
-                label = f"Crossings: {len(records)}   Occupancy: {occupied if occupied is not None else 'unknown'}"
+                label = f"Crossings: {event_count}   Occupancy: {occupied if occupied is not None else 'unknown'}"
                 cv2.putText(image, label, (5, 20), 0, 0.45, (0, 255, 255), 1)
-                writer.write(image)
+                if frame_sink is not None:
+                    frame_sink(image)
+                else:
+                    writer.write(image)
+            if progress is not None:
+                progress(frame_count, stamp, event_count)
+        if cached is not None and next(cached, None) is not None:
+            raise ValueError("detection cache has extra rows")
     finally:
+        stack.close()
         source.close()
         if writer is not None:
             writer.release()
-    if not timings:
+    if not frame_count:
         raise ValueError("no decodable video frames")
-    if cached is not None and len(cached["rows"]) != len(timings):
-        raise ValueError("detection cache has extra rows")
-    dropped = None if config.expected_frames is None else max(0, config.expected_frames-len(timings))
-    return dict(events=records, stages_ns=timings, frames=len(timings), dropped_frames=dropped,
-                occupancy=occupancy.value if dropped in (0, None) else None)
+    dropped = None if config.expected_frames is None else max(0, config.expected_frames-frame_count)
+    return dict(events=records, stages_ns=timings, frames=frame_count, events_count=event_count,
+                detection_frames=detection_frames,
+                dropped_frames=dropped, occupancy=occupancy.value if dropped in (0, None) else None)

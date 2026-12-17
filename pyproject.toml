@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visionflow-workspace"
+version = "0.1.0"
+description = "Local recorded-video crossing analytics and review workspace"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "numpy==2.2.6",
+  "opencv-python==4.12.0.88",
+  "scipy==1.15.3",
+  "trackers==2.1.0",
+  "supervision==0.26.1",
+  "fastapi==0.116.1",
+  "uvicorn==0.35.0",
+]
+
+[project.scripts]
+visionflow = "visionflow.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["visionflow*"]
+
+[tool.setuptools.package-data]
+visionflow = ["web/*.html", "web/*.css", "web/*.js"]
