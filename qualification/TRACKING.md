@@ -200,3 +200,18 @@ threshold of 0.35 merged different same-coloured cars, which is why 0.25
 was chosen. The result: the relinker is safe, but its benefit is not yet
 shown on held-out data. It stays opt-in. A learned re-ID embedding and a
 detector with higher recall (960 range mode) are the next things to test.
+
+### Range mode with re-association (frozen at `ad069dd`)
+
+Development: 960 alone 0.235 → 960 + relink 0.240 mean HOTA. Validation, run once:
+
+| Clip | Ped HOTA 960 → +relink | Veh HOTA 960 → +relink | Ped id survival |
+| --- | --- | --- | --- |
+| video_0004 | 0.124 → 0.124 | 0.407 → 0.400 | 1 → 2 of 28 |
+| video_0009 | 0.128 → 0.131 | 0.367 → 0.367 | 10 → 12 of 82 |
+
+The effect is again within noise. Conclusion: a colour-histogram signature is
+too weak to re-identify PIE pedestrians after occlusion. A learned re-ID
+embedding is the next step. Set06 has now been used for three frozen
+configuration families. It should not drive further tuning: the next
+held-out check needs set05 or new windows.
