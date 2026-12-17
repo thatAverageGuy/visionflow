@@ -137,3 +137,34 @@ $P -m tools.guard_gpu --no-thermal-stops --seconds 900 $P -m tools.track_pie \
   local/phase2/pie-track/eval/val-set06-video_0004-9326-original \
   --weights <models>/yolox-fp32.onnx --input-size 640 [--tiles]
 ```
+
+## Addendum: input size as the pedestrian range fix · 2026-12-18
+
+The 640-pixel YOLOX ONNX graph was re-dimensioned to 960 and 1280 inputs (the
+graph has no shape-dependent constants; box decoding happens in Python). These
+were tuned on development only. A 960 "range mode" was frozen in
+[tracking-frozen.json](tracking-frozen.json) at `b0d2d07`, before any
+validation run.
+
+| Input | Dev mean HOTA | Dev visible-ped recall | Detector p50 |
+| --- | ---: | ---: | ---: |
+| 640 | 0.238 | 0.61–0.75 | 25 ms |
+| 960 | 0.235 | 0.87–0.91 | 50 ms |
+| 1280 | 0.225 | 0.92–0.94 | 82 ms |
+| 640 + tiles | 0.213 | 0.90–0.92 | 76–79 ms |
+
+Validation, ByteTrack, run once:
+
+| Config | Clip | Ped HOTA | Ped visible recall | Ped part-occl. recall | Veh HOTA | Veh visible recall | IDSW ped/veh |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 640 (primary) | video_0004 | 0.104 | 0.38 | 0.16 | 0.471 | 0.94 | 26 / 3 |
+| 960 (range) | video_0004 | 0.124 | 0.63 | 0.28 | 0.407 | 0.99 | 49 / 6 |
+| 640 (primary) | video_0009 | 0.117 | 0.31 | 0.06 | 0.400 | 0.95 | 31 / 4 |
+| 960 (range) | video_0009 | 0.128 | 0.62 | 0.20 | 0.367 | 0.99 | 79 / 7 |
+
+960 roughly doubles distant-pedestrian recall at 2× detector cost, which is
+cheaper than tiling. Pedestrian HOTA rises a little, but vehicle HOTA falls,
+because the extra detections are partly unlabelled. **Recommendation:** use
+640 for vehicle counting and 960 where people at range matter. Tiling is now
+dominated and is kept only for comparison. Pedestrian identity is still weak:
+id switches double, and full occlusion remains unsolved.
