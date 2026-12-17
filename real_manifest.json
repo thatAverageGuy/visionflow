@@ -1,0 +1,11 @@
+{
+  "fps": 5,
+  "expected_frames": 60,
+  "tolerance_seconds": 0.6,
+  "exploratory_gate": {"micro_f1_min": 0.8, "directional_mae_max": 0.5},
+  "clips": {
+    "delivery": {"split": "development", "line": [360,80,360,210], "classes": [0], "events": [[20,"positive_to_negative","foreground pedestrian"]]},
+    "people": {"split": "holdout", "line": [240,150,240,225], "classes": [0], "events": [[44,"negative_to_positive","leftbound foreground pedestrian"],[48,"positive_to_negative","rightbound foreground pedestrian"]]},
+    "street": {"split": "holdout", "line": [165,150,165,260], "classes": [1,2,3,5,7], "events": [[26,"negative_to_positive","leftward foreground truck"],[45,"negative_to_positive","leftward approaching bus"]]}
+  }
+}
