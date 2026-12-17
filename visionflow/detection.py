@@ -49,16 +49,16 @@ class YoloX:
         classes = raw[:, 5:].argmax(axis=1)
         scores = raw[:, 4] * raw[np.arange(len(raw)), 5+classes]
         selected = np.flatnonzero(np.isin(classes, list(CLASSES)) & (scores >= self.threshold))
-        rows = []
-        for i in selected:
-            center = (raw[i, :2] + self.grid[i]) * self.stride[i]
-            size = np.exp(np.clip(raw[i, 2:4], -20, 20)) * self.stride[i]
-            sx, sy = scaled_w/w, scaled_h/h
-            x1, y1 = np.maximum((center - size/2) / (sx, sy), 0)
-            x2, y2 = np.minimum((center + size/2) / (sx, sy), (w, h))
-            if x2 > x1 and y2 > y1:
-                rows.append(Box(float(x1), float(y1), float(x2-x1), float(y2-y1),
-                                float(scores[i]), int(classes[i])))
+        sx, sy = scaled_w/w, scaled_h/h
+        scale = np.array((sx, sy))
+        center = (raw[selected, :2] + self.grid[selected]) * self.stride[selected]
+        size = np.exp(np.clip(raw[selected, 2:4], -20, 20)) * self.stride[selected]
+        low = np.maximum((center - size/2) / scale, 0)
+        high = np.minimum((center + size/2) / scale, (w, h))
+        valid = (high > low).all(axis=1)
+        rows = [Box(float(x1), float(y1), float(x2-x1), float(y2-y1), float(score), int(category))
+                for (x1, y1), (x2, y2), score, category in
+                zip(low[valid], high[valid], scores[selected][valid], classes[selected][valid])]
         if not rows:
             return ()
         keep = cv2.dnn.NMSBoxesBatched([(b.x, b.y, b.width, b.height) for b in rows],
