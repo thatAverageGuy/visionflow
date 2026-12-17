@@ -101,3 +101,30 @@ class RoiDetector:
         profile=getattr(self.detector,"last_stage_ns",{})
         self.last_stage_ns=profile|{"roi_and_remap":max(0,perf_counter_ns()-started-sum(profile.values()))}
         return shifted
+
+
+class TiledDetector:
+    """Full frame plus four overlapping 60% crops, merged by class-aware NMS.
+
+    Small and distant objects are sampled at roughly 1.7x the full-frame
+    scale; the full-frame pass keeps objects larger than a crop.
+    """
+
+    def __init__(self, detector, *, fraction: float = .6, include_full: bool = True,
+                 nms_iou: float = .5):
+        self.detector, self.fraction, self.include_full, self.nms_iou = detector, fraction, include_full, nms_iou
+        self.last_stage_ns = {}
+
+    def detect(self, image):
+        height, width = image.shape[:2]
+        tile_w, tile_h = int(round(width*self.fraction)), int(round(height*self.fraction))
+        boxes = list(self.detector.detect(image)) if self.include_full else []
+        for x in (0, width-tile_w):
+            for y in (0, height-tile_h):
+                boxes.extend(RoiDetector(self.detector, (x, y, tile_w, tile_h)).detect(image))
+        if not boxes:
+            return ()
+        keep = cv2.dnn.NMSBoxesBatched([(b.x, b.y, b.width, b.height) for b in boxes],
+                                       [b.score for b in boxes], [b.category for b in boxes],
+                                       self.detector.threshold, self.nms_iou)
+        return tuple(boxes[int(i)] for i in np.asarray(keep).ravel())
