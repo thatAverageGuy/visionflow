@@ -1,0 +1,10 @@
+{
+  "fps": 5,
+  "expected_frames": 60,
+  "tolerance_seconds": 0.6,
+  "exploratory_gate": {"micro_f1_min": 0.8, "directional_mae_max": 0.5},
+  "clips": {
+    "night": {"split": "holdout", "expected_frames": 28, "line": [345,95,345,210], "classes": [1,2,3,5,7], "events": [[14,"positive_to_negative","silver rightbound car before pan"]]},
+    "cobble": {"split": "holdout", "line": [225,150,225,250], "classes": [1,2,3,5,7], "events": [[26,"negative_to_positive","silver hatchback"],[56,"negative_to_positive","postal van"]]}
+  }
+}
