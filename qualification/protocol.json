@@ -1,0 +1,32 @@
+{
+  "schema": "visionflow.qualification/v1",
+  "purpose": "Fixed-camera vehicle and pedestrian counting, offline first",
+  "event_time": "crossing_time",
+  "event_tolerance_s": 0.6,
+  "gates": {
+    "f1_micro": 0.90,
+    "class_f1": 0.85,
+    "normalized_directional_count_error_max": 0.10,
+    "duplicate_rate_max": 0.03,
+    "camera_bootstrap_f1_lower95": 0.80,
+    "occupancy_mae_max": 1,
+    "occupancy_known_coverage_min": 0.95,
+    "median_completed_dwell_error_s_max": 1
+  },
+  "corpus": {
+    "minimum_crossings": 400,
+    "minimum_camera_groups": {"development": 8, "validation": 4, "test": 6},
+    "minimum_test_crossings": 120,
+    "minimum_test_crossings_per_primary_class": 40,
+    "double_review_fraction": 0.2
+  },
+  "promotion": {"detector_calls_reduction_min": 0.2, "max_f1_drop": 0.02},
+  "profiles": {
+    "recorded": {"source": "native", "dropped_decodeable_frames": 0},
+    "edge_cpu": {"resolution": "480p", "effective_fps_min": 10, "stretch_fps": 15, "p95_commit_ms_max": 500, "rss_mib_max": 1024},
+    "live_single": {"resolution": "720p", "source_fps": 25, "stretch_fps": 30, "processed_fraction_min": 0.99, "p95_commit_ms_max": 300, "reconnect_seconds_max": 5},
+    "live_concurrent": {"use_profile": "live_single", "streams": 2, "capacity_probe_streams": 4},
+    "gpu": {"approval": "hardware_safety_clearance_required", "resolution": "720p", "source_fps": 30}
+  },
+  "benchmark": {"repetitions": 3, "cpu_core": 8, "threads": 1, "max_window_s": 120, "first_frame_policy": "report_separately"}
+}

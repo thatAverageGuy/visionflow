@@ -15,6 +15,7 @@ from time import monotonic
 import cv2
 
 from . import __version__
+from .detection import YoloX
 from .encoder import H264Encoder
 from .fingerprint import digest
 from .pipeline import Config, process
@@ -100,26 +101,40 @@ def execute(request):
     for kind, path in (("video", video), ("cache", cache), ("weights", weights)):
         if path is not None and digest(path) != request["inputs"][kind]:
             raise ValueError(f"{kind} fingerprint changed after submission")
+    inputs_verified = monotonic()
+    backend = request.get("benchmark_backend")
+    detector = (YoloX(weights, runtime=backend["runtime"], input_size=backend.get("input_size", 640))
+                if backend is not None and weights is not None else None)
+    model_loaded = monotonic()
     with (
+        (directory / "profile_detail.jsonl").open("x") as detail,
         (directory / "events.jsonl").open("x") as sink,
         (directory / "profile.jsonl").open("x") as timings,
         H264Encoder(directory / "annotated.mp4", config.fps) as encoder,
     ):
-        result = process(video, config, cache=cache, weights=weights, collect=False,
+        result = process(video, config, cache=cache, weights=weights if detector is None else None,
+                         box_detector=detector, collect=False, detail_sink=detail,
                          frame_sink=encoder, sink=sink, timing_sink=timings,
                          progress=progress, max_pixels=4096*2160)
+        processing_complete = monotonic()
         write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
                                          events=result["events_count"]))
+    output_closed = monotonic()
     summary = {key: value for key, value in result.items() if key not in {"stages_ns", "events"}}
     summary.update(stage_report(directory / "profile.jsonl"),
                    counts=summarize_events(directory), wall_seconds=monotonic()-start,
                    peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     files = {name: {"bytes": (directory / name).stat().st_size, "sha256": digest(directory / name)}
              for name in ARTIFACTS if name != "manifest.json"}
+    summary["wall_seconds"] = monotonic()-start
+    summary["lifecycle_seconds"] = dict(
+        input_verification=inputs_verified-start, explicit_model_load=model_loaded-inputs_verified,
+        analysis=processing_complete-model_loaded, close_and_mux=output_closed-processing_complete,
+        summarize_and_hash=monotonic()-output_closed)
     write_atomic(directory / "manifest.json",
                  dict(schema="visionflow.run/v1", job_id=request["job_id"],
                       software={"visionflow": __version__, "opencv": cv2.__version__},
-                      inputs=request["inputs"], config=request["config"],
+                      inputs=request["inputs"], config=request["config"], benchmark_backend=backend,
                       summary=summary, artifacts=files))
 
 

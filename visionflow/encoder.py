@@ -45,7 +45,7 @@ class H264Encoder:
                  "-c:v", "libx264", "-threads", "1", "-preset", "veryfast",
                  "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(self.target)],
                 stdin=subprocess.PIPE, bufsize=0)
-        frame = memoryview(image.tobytes())
+        frame = memoryview(image).cast("B") if image.flags.c_contiguous else memoryview(image.tobytes())
         while frame:
             written = self.process.stdin.write(frame)
             if not written:

@@ -101,7 +101,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             sink: TextIO | None = None, timing_sink: TextIO | None = None,
             progress: Callable[[int, float, int], None] | None = None,
             collect: bool = True, box_detector: BoxDetector | None = None,
-            max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None):
+            max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
+            detail_sink: TextIO | None = None):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -151,12 +152,14 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                 if config.method == "motion":
                     detector = Motion()
             previous = stamp
+            detect_start = perf_counter_ns()
             sample = index % config.detect_every == 0
             if cached is not None:
                 decoded_boxes = read_boxes(next(cached, None), index, stamp)
                 detections = decoded_boxes if sample else ()
             else:
                 detections = detector.detect(image) if sample else ()
+            detector_end = perf_counter_ns()
             detection_frames += sample
             if config.method != "motion":
                 detections = tuple(box for box in detections if box.category in config.classes)
@@ -183,6 +186,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                     records.append(record)
                 if sink is not None:
                     sink.write(json.dumps(record)+"\n")
+            events_written = perf_counter_ns()
+            rendered = events_written
             if annotated or frame_sink is not None:
                 if annotated and writer is None:
                     h, w = image.shape[:2]
@@ -197,12 +202,30 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                     cv2.circle(image, tuple(map(round, obs.point)), 4, (0, 255, 0), -1)
                 label = f"Crossings: {event_count}   Occupancy: {occupied if occupied is not None else 'unknown'}"
                 cv2.putText(image, label, (5, 20), 0, 0.45, (0, 255, 255), 1)
+                rendered = perf_counter_ns()
                 if frame_sink is not None:
                     frame_sink(image)
                 else:
                     writer.write(image)
+            output_written = perf_counter_ns()
             if progress is not None:
                 progress(frame_count, stamp, event_count)
+            if detail_sink is not None:
+                stages = {
+                    "decode": decoded-start, "frame_setup": detect_start-decoded,
+                    "detector_or_replay": detector_end-detect_start,
+                    "class_filter": detected-detector_end, "association": tracked-detected,
+                    "count": counted-tracked, "event_and_profile_write": events_written-counted,
+                    "render": rendered-events_written, "video_write": output_written-rendered,
+                    "progress_write": perf_counter_ns()-output_written,
+                }
+                detector_stages = (getattr(detector, "last_stage_ns", {})
+                                   if sample and cached is None else {})
+                detail_sink.write(json.dumps({"frame": index, "source_time_s": stamp,
+                                              "mode": "cache" if cached is not None else config.method,
+                                              "detector_sample": sample,
+                                              "stages_ns": stages | detector_stages})+"\n")
+
         if cached is not None and next(cached, None) is not None:
             raise ValueError("detection cache has extra rows")
     finally:
