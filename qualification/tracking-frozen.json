@@ -94,5 +94,14 @@
    "relink-0.25": 0.2545
   },
   "applies_to": "primary 640 configuration"
+ },
+ "addendum_range_relink_2026-12-18": {
+  "frozen_before_validation": true,
+  "config": "960 range mode + relink 0.25",
+  "development_mean_hota": {
+   "960": 0.235,
+   "960+relink": 0.24
+  },
+  "note": "third configuration family evaluated on validation; set06 is now reused and is no longer a clean held-out estimate for further tuning"
  }
 }
