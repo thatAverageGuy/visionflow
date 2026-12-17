@@ -14,6 +14,8 @@ has not happened.
 | Polygon zones: enter, exit, dwell, live occupancy | Implemented | Tokyo crosswalk run below | Dense crowds produce chatter; see below |
 | Multi-object tracking (SORT, ByteTrack) | Implemented | PIE HOTA/IDF1 dev + validation ([TRACKING.md](TRACKING.md)) | PIE labels are not exhaustive, so precision-side metrics are pessimistic |
 | Trajectory export (`tracks.jsonl`) | Implemented (`72fcc36`) | Tokyo 864 tracks, Ottawa 19 tracks | Reference point is box centre; ids unique per (camera, epoch) |
+| Appearance re-association (`relink.py`) | Implemented, opt-in | Dev +0.017 mean HOTA; validation unchanged ([TRACKING.md](TRACKING.md)) | Colour histogram only; no held-out gain yet |
+| Long-range mode (960 input) | Implemented, opt-in | Validation pedestrian visible recall 0.31–0.38 → 0.62–0.63 | 2× detector time; vehicle HOTA slightly lower |
 | Occlusion handling | Partial | Recall by PIE occlusion level; id survival across occluded spans | Partly occluded recall 0.08–0.20 full frame; tiled mode raises it to 0.28–0.45 at 3× cost and lower precision |
 | Small-object mode (tiled detection) | Implemented, opt-in (`bcc0584`) | PIE dev and validation | Not default: mean dev HOTA fell 0.238 → 0.213 |
 | Adaptive inference scheduling | Implemented | Ottawa 7/7 events at 5% detector calls; Tokyo needs full cadence | Reference is full cadence, not labels |

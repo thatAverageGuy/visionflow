@@ -94,3 +94,12 @@ headless with each anchor (ledger `0e2904d7c328ceff…`).
 Recommendation: use `anchor: "bottom"` for vehicle gates, where the ground
 contact point is visible. Keep `center` where lower bodies are often hidden,
 such as crowds. This was measured on the same exposed clip as the labels.
+
+## Search for more reviewable footage
+
+Every other local or freely licensed clip checked so far has camera motion.
+Montreal is a telephoto pan along a queue. The Chicago Jane Byrne Interchange
+and Lake Shore Drive clips on Wikimedia Commons (CC BY-SA 4.0, SHA-1 values
+match Commons) are drone shots with continuous drift. A fixed-pixel gate cannot
+be labelled on any of them. More AI review needs fixed-camera footage, which
+the owner will source.

@@ -168,3 +168,35 @@ because the extra detections are partly unlabelled. **Recommendation:** use
 640 for vehicle counting and 960 where people at range matter. Tiling is now
 dominated and is kept only for comparison. Pedestrian identity is still weak:
 id switches double, and full occlusion remains unsolved.
+
+## Addendum: appearance re-association of lost tracks · 2026-12-18
+
+`visionflow/relink.py` (`363ae17`). When the tracker issues a new id, the
+module compares it with ids of the same class lost within the last 90 frames.
+A candidate must lie within 4 box sizes (the radius grows with the gap) and
+have a Bhattacharyya distance of 0.25 or less between colour signatures. The
+signature is an HSV 16×8 histogram of the trimmed box, averaged over its last
+8 samples. A match inherits the old id. If both the original and the aliased
+id are live together, the alias is undone. The module only looks at past
+frames, so it runs online. The settings were tuned on development and frozen
+before validation.
+
+| Clip | Class | HOTA base → relink | AssA base → relink | Id kept across occlusion |
+| --- | --- | --- | --- | --- |
+| dev set01 | ped | 0.262 → 0.295 | 0.307 → 0.387 | 16 → 25 of 52 |
+| dev set01 | veh | 0.266 → 0.267 | 0.300 → 0.302 | 1 → 3 of 21 |
+| dev set02 | ped | 0.205 → 0.207 | 0.240 → 0.246 | 6 → 8 of 32 |
+| dev set02 | veh | 0.220 → 0.249 | 0.206 → 0.258 | 2 → 6 of 19 |
+| val video_0004 | ped | 0.104 → 0.105 | 0.103 → 0.105 | 5 → 7 of 21 |
+| val video_0004 | veh | 0.471 → 0.471 | unchanged | none bracketed |
+| val video_0009 | ped | 0.117 → 0.118 | 0.158 → 0.159 | 9 → 9 of 35 |
+| val video_0009 | veh | 0.400 → 0.400 | unchanged | 1 → 1 of 3 |
+
+Development improved by 0.017 mean HOTA, and no class or clip got worse. On
+validation the effect was negligible. With the 640 detector, the set06
+pedestrians are rarely detected (31–38%), so there are few lost-and-found
+tracks to join, and the set06 vehicles were seldom occluded. An earlier
+threshold of 0.35 merged different same-coloured cars, which is why 0.25
+was chosen. The result: the relinker is safe, but its benefit is not yet
+shown on held-out data. It stays opt-in. A learned re-ID embedding and a
+detector with higher recall (960 range mode) are the next things to test.
