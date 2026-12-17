@@ -215,3 +215,52 @@ too weak to re-identify PIE pedestrians after occlusion. A learned re-ID
 embedding is the next step. Set06 has now been used for three frozen
 configuration families. It should not drive further tuning: the next
 held-out check needs set05 or new windows.
+
+## Addendum: learned re-identification (OSNet-AIN) · 2026-12-18
+
+**Weights.** `osnet_ain_x1_0.pt` from LibreYOLO/LibreReID-osnet (SHA-256
+`34c24e98…`, matches the publisher's README). It is MIT-distributed, but it
+was **trained on research-only re-ID datasets** (MSMT17, DukeMTMC-reID,
+CUHK03). The owner accepted it for this showcase on 2026-12-18. It is not a
+cleared commercial model.
+
+**Model.** `tools/export_osnet.py` rebuilds the Torchreid OSNet-AIN x1.0
+architecture. The state dict loads strictly, and the build was compared line
+by line against the reference source. It exports to ONNX (`abaa74e2…`), which
+runs through ORT CUDA (`visionflow/reid.py`).
+
+**Integration.** The relinker takes any embedding. `SplitRelinker` sends
+people to OSNet (cosine distance ≤ 0.25) and vehicles to the colour signature
+(≤ 0.25), because OSNet is a person model and it was worse on vehicles on
+development.
+
+**Protocol.**
+- The three configurations (base, colour, hybrid) were frozen at `3b1f3a0`.
+- A set05 window turned out to hold only 4 pedestrians and 1 occlusion, so the
+  result was inconclusive and all three configurations scored the same.
+- Two fresh, never-used set06 windows were then picked from annotations only:
+  the 30 s spans with the most pedestrians fully occluded and then visible
+  again (video_0008 @11700 `a39e8864…`, video_0002 @7590 `5c5d5c2e…`).
+
+| Window | Config | Ped HOTA | Ped AssA | Ped IDF1 | Ped id kept across occlusion | Ped predicted tracks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| video_0008 | base | 0.272 | 0.335 | 0.282 | 1 of 16 | 114 |
+| video_0008 | colour | 0.289 | 0.378 | 0.320 | 2 of 16 | 98 |
+| video_0008 | hybrid (OSNet) | 0.285 | 0.368 | 0.337 | 6 of 16 | 58 |
+| video_0002 | base | 0.355 | 0.478 | 0.455 | 2 of 5 | 58 |
+| video_0002 | colour | 0.355 | 0.478 | 0.455 | 2 of 5 | 56 |
+| video_0002 | hybrid (OSNet) | 0.340 | 0.439 | 0.461 | 4 of 5 | 45 |
+
+Vehicle metrics were identical across configurations on both windows.
+
+**Reading.**
+- OSNet re-identification is what keeps a pedestrian's identity across full
+  occlusion. Across the two fresh windows that went from 3 of 21 spans to
+  10 of 21. IDF1 rose, and the number of predicted pedestrian tracks fell by
+  about half, which means fewer fragments.
+- HOTA is mixed (+0.013 and −0.015). On video_0002 a few wrong merges cost
+  more association accuracy than the correct ones gained.
+- The sample is small: 21 spans across two 30 s clips. This shows the
+  mechanism works, not a large effect size.
+- Use the hybrid where identity continuity matters (dwell times, journeys,
+  linking across cameras). Leave it off for plain line counts.
