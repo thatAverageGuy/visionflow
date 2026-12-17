@@ -6,7 +6,7 @@ COPY requirements-product.txt .
 RUN uv pip sync --system --no-cache requirements-product.txt
 COPY pyproject.toml README.md ./
 COPY visionflow ./visionflow
-RUN uv pip install --system --no-cache --no-deps . && useradd --system --uid 10001 visionflow && mkdir /data && chown visionflow /data
+RUN uv pip install --system --no-cache --no-deps . && useradd --system --create-home --uid 10001 visionflow && mkdir /data && chown visionflow /data
 USER visionflow
 VOLUME ["/data"]
 EXPOSE 8000
