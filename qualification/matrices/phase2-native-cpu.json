@@ -3,7 +3,7 @@
   "cases": [
     {
       "name": "tiny-ort",
-      "video": "local/phase2/ottawa-native-prefix.webm",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
       "weights": "local/production-models/yolox-tiny.onnx",
       "backend": {
         "runtime": "ort",
@@ -39,7 +39,7 @@
     },
     {
       "name": "tiny-openvino",
-      "video": "local/phase2/ottawa-native-prefix.webm",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
       "weights": "local/production-models/yolox-tiny.onnx",
       "backend": {
         "runtime": "openvino",
@@ -75,7 +75,7 @@
     },
     {
       "name": "fp32-ort",
-      "video": "local/phase2/ottawa-native-prefix.webm",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
       "weights": "local/production-models/yolox-fp32.onnx",
       "backend": {
         "runtime": "ort",
@@ -111,7 +111,7 @@
     },
     {
       "name": "fp32-openvino",
-      "video": "local/phase2/ottawa-native-prefix.webm",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
       "weights": "local/production-models/yolox-fp32.onnx",
       "backend": {
         "runtime": "openvino",
