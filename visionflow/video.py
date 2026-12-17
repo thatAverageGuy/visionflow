@@ -71,8 +71,13 @@ def probe(path: Path) -> tuple[str, int, int, list[float]]:
     return stream["codec_name"], int(stream["width"]), int(stream["height"]), stamps
 
 
-def ffmpeg_frames(path: Path, decoder: str = "ffmpeg-cpu") -> Iterator[tuple[int, float, ndarray]]:
+def ffmpeg_frames(path: Path, decoder: str = "ffmpeg-cpu",
+                  scale: tuple[int, int] | None = None) -> Iterator[tuple[int, float, ndarray]]:
     """Decode with an FFmpeg child into BGR24, optionally on NVDEC.
+
+    With ``scale`` the frame is resized before leaving the decoder: on the GPU
+    with ``scale_cuda`` for NVDEC, otherwise with software bilinear scaling.
+    Only the small frame crosses the host, for headless detector-only paths.
 
     Timestamps come from the demuxed packet presentation times, so no decoder
     clock is trusted. The frame count must match the packet count exactly.
@@ -87,14 +92,27 @@ def ffmpeg_frames(path: Path, decoder: str = "ffmpeg-cpu") -> Iterator[tuple[int
     if not stamps:
         raise OSError(f"no video packets in {path}")
     command = ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1"]
+    if scale is not None:
+        width, height = scale
+        if width < 2 or height < 2 or width % 2 or height % 2:
+            raise ValueError("decoder scale must be even and positive")
     if decoder == "ffmpeg-nvdec":
         if codec not in NVDEC_CODECS:
             raise ValueError(f"NVDEC does not support {codec}")
-        command += ["-hwaccel", "cuda", "-c:v", NVDEC_CODECS[codec]]
+        command += ["-hwaccel", "cuda"]
+        if scale is not None:
+            command += ["-hwaccel_output_format", "cuda"]
+        command += ["-c:v", NVDEC_CODECS[codec]]
+    if scale is None:
+        filters = "format=yuv420p"
+    elif decoder == "ffmpeg-nvdec":
+        filters = f"scale_cuda={width}:{height}:interp_algo=bilinear,hwdownload,format=nv12,format=yuv420p"
+    else:
+        filters = f"scale={width}:{height}:flags=bilinear,format=yuv420p"
     # Repack NVDEC's NV12 losslessly to planar 4:2:0 so both decoders share
     # the software YUV-to-BGR path that OpenCV uses; NV12 input converts differently.
     command += ["-i", str(path), "-map", "0:v:0", "-an", "-fps_mode", "passthrough",
-                "-filter_threads", "1", "-vf", "format=yuv420p",
+                "-filter_threads", "1", "-vf", filters,
                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-threads", "1", "pipe:1"]
     size = width*height*3
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
@@ -133,7 +151,10 @@ def ffmpeg_frames(path: Path, decoder: str = "ffmpeg-cpu") -> Iterator[tuple[int
         process.stderr.close()
 
 
-def open_frames(path: Path, decoder: str = "opencv") -> Iterator[tuple[int, float, ndarray]]:
+def open_frames(path: Path, decoder: str = "opencv",
+                scale: tuple[int, int] | None = None) -> Iterator[tuple[int, float, ndarray]]:
     if decoder == "opencv":
+        if scale is not None:
+            raise ValueError("OpenCV decoding does not scale in the decoder")
         return frames(path)
-    return ffmpeg_frames(path, decoder)
+    return ffmpeg_frames(path, decoder, scale)

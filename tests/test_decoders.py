@@ -49,3 +49,22 @@ def test_unknown_encoder_is_rejected(tmp_path):
 
     with pytest.raises(ValueError):
         H264Encoder(tmp_path / "out.mp4", 25, "vp9")
+
+
+def test_ffmpeg_cpu_scale_returns_detector_sized_frames(clip):
+    rows = list(open_frames(clip, "ffmpeg-cpu", (80, 48)))
+    assert len(rows) == 9 and rows[0][2].shape == (48, 80, 3)
+    with pytest.raises(ValueError):
+        next(open_frames(clip, "ffmpeg-cpu", (81, 48)))
+    with pytest.raises(ValueError):
+        open_frames(clip, "opencv", (80, 48))
+
+
+def test_prescaled_detector_rejects_mismatched_frames():
+    from visionflow.detection import YoloX
+
+    detector = YoloX.__new__(YoloX)
+    detector.input_size, detector.prescaled_from = 416, (1920, 1080)
+    assert detector.scaled_size(1920, 1080) == (416, 234)
+    with pytest.raises(ValueError, match="prescaled frame"):
+        detector.detect(numpy.zeros((1080, 1920, 3), numpy.uint8))

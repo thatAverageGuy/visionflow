@@ -13,7 +13,7 @@ CLASSES = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "t
 
 class YoloX:
     def __init__(self, weights: Path, threshold: float = 0.1, *, runtime: str = "opencv",
-                 input_size: int = 640):
+                 input_size: int = 640, prescaled_from: tuple[int, int] | None = None):
         if input_size < 32 or input_size % 32:
             raise ValueError("YOLOX input must be a positive multiple of 32")
         self.input_size = input_size
@@ -23,17 +23,23 @@ class YoloX:
         else:
             self.forward = cpu_forward(weights, runtime)
         self.threshold = threshold
+        # Source (width, height) when the decoder already letterbox-scaled frames.
+        self.prescaled_from = prescaled_from
         self.grid = np.concatenate([np.indices((input_size//n, input_size//n))[::-1].reshape(2, -1).T
                                     for n in (8, 16, 32)])
         self.stride = np.repeat((8, 16, 32), [(input_size//n)**2 for n in (8, 16, 32)])[:, None]
 
     def detect(self, image: np.ndarray) -> tuple[Box, ...]:
         started = perf_counter_ns()
-        h, w = image.shape[:2]
-        ratio = self.input_size / max(h, w)
-        scaled_w, scaled_h = max(1, int(w*ratio)), max(1, int(h*ratio))
+        w, h = self.prescaled_from or image.shape[1::-1]
+        scaled_w, scaled_h = self.scaled_size(w, h)
         canvas = np.full((self.input_size, self.input_size, 3), 114, dtype=np.uint8)
-        canvas[:scaled_h, :scaled_w] = cv2.resize(image, (scaled_w, scaled_h))
+        if self.prescaled_from is None:
+            canvas[:scaled_h, :scaled_w] = cv2.resize(image, (scaled_w, scaled_h))
+        elif image.shape[:2] == (scaled_h, scaled_w):
+            canvas[:scaled_h, :scaled_w] = image
+        else:
+            raise ValueError("prescaled frame does not match the detector input size")
         blob = cv2.dnn.blobFromImage(canvas)
         preprocessed = perf_counter_ns()
         raw = self.forward(blob)[0][0]
@@ -45,6 +51,10 @@ class YoloX:
             "postprocess": perf_counter_ns()-inferred,
         }
         return boxes
+
+    def scaled_size(self, w: int, h: int) -> tuple[int, int]:
+        ratio = self.input_size / max(h, w)
+        return max(1, int(w*ratio)), max(1, int(h*ratio))
 
     def decode(self, raw, w, h, scaled_w, scaled_h):
         if raw.shape != (len(self.grid), 85):

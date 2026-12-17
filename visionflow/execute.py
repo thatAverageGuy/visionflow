@@ -18,6 +18,7 @@ import cv2
 from . import __version__
 from .detection import RoiDetector, YoloX
 from .encoder import H264Encoder
+from .video import probe
 from .fingerprint import digest
 from .nanodet import NanoDet
 from .pipeline import Config, process
@@ -106,6 +107,7 @@ def execute(request):
     inputs_verified = monotonic()
     backend = request.get("benchmark_backend")
     detector = None
+    decoder_scale = None
     if backend is not None and weights is not None:
         threshold = backend.get("threshold", .1)
         if not 0 < threshold < 1:
@@ -113,10 +115,21 @@ def execute(request):
         if backend.get("model", "yolox") == "nanodet":
             detector = NanoDet(weights, threshold, runtime=backend["runtime"])
         elif backend.get("model", "yolox") == "yolox":
-            detector = YoloX(weights, threshold, runtime=backend["runtime"], input_size=backend.get("input_size", 640))
+            prescaled = None
+            if request.get("decoder_scale") == "detector":
+                if request.get("encoder") != "none":
+                    raise ValueError("decoder scaling requires headless execution")
+                _, source_w, source_h, _ = probe(video)
+                prescaled = (source_w, source_h)
+            detector = YoloX(weights, threshold, runtime=backend["runtime"],
+                             input_size=backend.get("input_size", 640), prescaled_from=prescaled)
+            if prescaled is not None:
+                decoder_scale = detector.scaled_size(*prescaled)
         else:
             raise ValueError("unsupported benchmark model")
         if "roi" in backend:
+            if decoder_scale is not None:
+                raise ValueError("decoder scaling cannot be combined with an ROI")
             detector = RoiDetector(detector, tuple(backend["roi"]))
     model_loaded = monotonic()
     with (
@@ -132,7 +145,7 @@ def execute(request):
                          box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,
                          frame_sink=encoder, sink=sink, timing_sink=timings,
                          progress=progress, max_pixels=4096*2160,
-                         decoder=request.get("decoder", "opencv"))
+                         decoder=request.get("decoder", "opencv"), decoder_scale=decoder_scale)
         processing_complete = monotonic()
         write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
                                          events=result["events_count"]))

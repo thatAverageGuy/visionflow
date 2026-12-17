@@ -126,7 +126,7 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             collect: bool = True, box_detector: BoxDetector | None = None,
             max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
             detail_sink: TextIO | None = None, zone_sink: TextIO | None = None,
-            decoder: str = "opencv"):
+            decoder: str = "opencv", decoder_scale: tuple[int, int] | None = None):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -152,7 +152,9 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             if zone.initially_empty:
                 regions.reconcile(zone.name, set(), 0)
     occupancy = Occupancy(config.initial_occupancy, {g.name: g.entry for g in config.gates})
-    source = iter(open_frames(video, decoder))
+    if decoder_scale is not None and (annotated or frame_sink is not None):
+        raise ValueError("decoder scaling is only available without annotated output")
+    source = iter(open_frames(video, decoder, decoder_scale))
     writer = None
     records, timings = [], []
     previous = None
