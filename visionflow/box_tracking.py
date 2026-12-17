@@ -29,9 +29,11 @@ class BoxTracker:
         self.identifiers: dict[tuple[int, int], tuple[int, int]] = {}
 
     def update(self, frame: int, boxes: tuple[Box, ...]) -> tuple[Observation, ...]:
+        rows = self.update_boxes(frame, boxes)
+        # Kept for trajectory export: the boxes behind the last observations.
+        self.last_boxes = {identifier: xyxy for identifier, xyxy, _, _ in rows}
         return tuple(Observation(identifier, ((x1+x2)/2, (y1+y2)/2), score, category)
-                     for identifier, (x1, y1, x2, y2), score, category
-                     in self.update_boxes(frame, boxes))
+                     for identifier, (x1, y1, x2, y2), score, category in rows)
 
     def update_boxes(self, frame: int, boxes: tuple[Box, ...]
                      ) -> tuple[tuple[int, tuple[float, float, float, float], float, int], ...]:

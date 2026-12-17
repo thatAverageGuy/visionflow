@@ -137,6 +137,7 @@ def execute(request):
         (directory / "zone_events.jsonl").open("x") as zones,
         (directory / "events.jsonl").open("x") as sink,
         (directory / "profile.jsonl").open("x") as timings,
+        ((directory / "tracks.jsonl").open("x") if request.get("trajectories") else nullcontext()) as tracks,
         (nullcontext() if request.get("encoder") == "none" else
          H264Encoder(directory / "annotated.mp4", config.fps,
                      request.get("encoder", "libx264"))) as encoder,
@@ -145,7 +146,8 @@ def execute(request):
                          box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,
                          frame_sink=encoder, sink=sink, timing_sink=timings,
                          progress=progress, max_pixels=4096*2160,
-                         decoder=request.get("decoder", "opencv"), decoder_scale=decoder_scale)
+                         decoder=request.get("decoder", "opencv"), decoder_scale=decoder_scale,
+                         track_sink=tracks)
         processing_complete = monotonic()
         write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
                                          events=result["events_count"]))
@@ -156,7 +158,8 @@ def execute(request):
                    peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     files = {name: {"bytes": (directory / name).stat().st_size, "sha256": digest(directory / name)}
              for name in ARTIFACTS if name != "manifest.json"
-             and not (name == "annotated.mp4" and request.get("encoder") == "none")}
+             and not (name == "annotated.mp4" and request.get("encoder") == "none")
+             and not (name == "tracks.jsonl" and not request.get("trajectories"))}
     summary["wall_seconds"] = monotonic()-start
     summary["lifecycle_seconds"] = dict(
         input_verification=inputs_verified-start, explicit_model_load=model_loaded-inputs_verified,

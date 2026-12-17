@@ -296,3 +296,24 @@ def test_zone_only_analysis_streams_zone_events(tmp_path, source):
     assert result["events_count"]==0
     assert {row["kind"] for row in rows} >= {"enter","exit"}
     assert result["zone_occupancy"]=={"lane":0}
+
+
+def test_trajectory_sink_writes_track_points_and_boxes(source):
+    import io, json
+    from visionflow.detection import Box
+
+    class Walker:
+        frame = 0
+        def detect(self, image):
+            self.frame += 1
+            return (Box(10+4*self.frame, 40, 20, 30, .9, 0),)
+    config=Config.model_validate(SAMPLE | {"method":"bytetrack","classes":[0]})
+    sink=io.StringIO()
+    process(source,config,box_detector=Walker(),collect=False,track_sink=sink)
+    rows=[json.loads(line) for line in sink.getvalue().splitlines()]
+    assert rows and all(len(row["tracks"])==1 for row in rows)
+    ids={row["tracks"][0]["id"] for row in rows}
+    assert len(ids)==1
+    xs=[row["tracks"][0]["point"][0] for row in rows]
+    assert xs==sorted(xs) and rows[0]["tracks"][0]["box"][2]-rows[0]["tracks"][0]["box"][0]>0
+    assert [row["frame"] for row in rows]==sorted(row["frame"] for row in rows)

@@ -80,6 +80,7 @@ class Worker:
                                cache=str(self.workspace.asset_path(cache)) if cache else None,
                                weights=str(weights) if weights else None, config=job["config"],
                                output=str(output), max_frames=self.max_frames, deadline=self.deadline,
+                               trajectories=job["config"]["method"] != "motion",
                                inputs={"video": asset["sha256"], "cache": cache and cache["sha256"],
                                        "weights": digest(weights) if weights else None})
                 spec = work / "request.json"

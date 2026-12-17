@@ -34,6 +34,7 @@ def run_case(case, directory, repeat, prefix=()):
         "max_frames": case.get("max_frames", 120), "config": case["config"],
         "benchmark_backend": case.get("backend"), "decoder": case.get("decoder", "opencv"),
         "encoder": case.get("encoder", "libx264"), "decoder_scale": case.get("decoder_scale"),
+        "trajectories": case.get("trajectories", False),
     }
     path = output / "request.json"
     path.write_text(encode(spec))

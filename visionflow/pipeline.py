@@ -126,7 +126,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             collect: bool = True, box_detector: BoxDetector | None = None,
             max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
             detail_sink: TextIO | None = None, zone_sink: TextIO | None = None,
-            decoder: str = "opencv", decoder_scale: tuple[int, int] | None = None):
+            decoder: str = "opencv", decoder_scale: tuple[int, int] | None = None,
+            track_sink: TextIO | None = None):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -234,6 +235,19 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                     records.append(record)
                 if sink is not None:
                     sink.write(json.dumps(record)+"\n")
+            if track_sink is not None and observations:
+                # Trajectories: one line per frame with live tracks. Coordinates
+                # are source pixels; ids are unique within (camera, epoch).
+                boxes = getattr(tracker, "last_boxes", {})
+                track_sink.write(json.dumps({
+                    "camera": config.camera, "epoch": counter.epoch, "frame": index,
+                    "time": round(stamp, 6), "detector_sample": bool(sample),
+                    "tracks": [{"id": obs.track, "category": obs.category,
+                                "confidence": round(float(obs.confidence), 4),
+                                "point": [round(float(v), 2) for v in obs.point],
+                                **({"box": [round(float(v), 2) for v in boxes[obs.track]]}
+                                   if obs.track in boxes else {})}
+                               for obs in observations]})+"\n")
             if zone_sink is not None:
                 for event in zone_events:
                     zone_sink.write(json.dumps({"camera": config.camera,"epoch": counter.epoch,
