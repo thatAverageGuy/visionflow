@@ -39,3 +39,15 @@ RT-DETRv2 tests a query decoder with sparse cross-scale interaction and
 a different output path. Measure small-object miss rates and memory directly.
 A native end-to-end export should include each family's own preprocessing
 and postprocessing. Record these explicitly for architecture comparisons.
+
+The RT-DETRv2 R18 safetensors file was downloaded from the pinned revision
+and matched upstream LFS SHA-256
+`d18309d0d7ea57048138885c4c6ecfcb1e24506fc6153b94ad484f8ab62c7115`
+at 80,904,640 bytes. Preprocessing and model configs were downloaded at
+the same revision. Export and benchmark have not run.
+
+An independent axis-aligned calculation using exact rational arithmetic
+matched the four diagnostic building-sample crossings at 4.828,
+22.198667, 22.398 and 54.501 seconds relative to 08:00:00. The arbitrary
+gate intersects one occupant's sampled positions. The output is
+trajectory-derived and receives no credit towards the human-review gates.

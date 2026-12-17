@@ -74,6 +74,7 @@ def main():
         "matrix_sha256": digest(args.matrix),
     }
     (args.output / "environment.json").write_text(encode(environment)+"\n")
+    failed = False
     with (args.output / "runs.jsonl").open("x", buffering=1) as ledger:
         for repeat in range(repetitions):
             order = cases[repeat % len(cases):]+cases[:repeat % len(cases)]
@@ -81,7 +82,9 @@ def main():
                 row = run_case(case, args.output, repeat)
                 ledger.write(encode(row)+"\n")
                 print(case["name"], repeat, row["status"], flush=True)
+                failed |= row["status"] != "ok"
+    return int(failed)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
