@@ -1,4 +1,4 @@
-"""Explicit CPU execution providers for ONNX detector exports."""
+"""Explicit CPU and experimental CUDA providers for ONNX detector exports."""
 from pathlib import Path
 
 import cv2
@@ -44,4 +44,28 @@ def cpu_forward(weights: Path, runtime: str, *, multiple: bool = False):
 
     else:
         raise ValueError(f"unknown detector runtime {runtime}")
+    return forward
+
+
+def cuda_forward(weights: Path):
+    """Use CUDA for the ONNX graph and fail on CPU operator placement."""
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    options.add_session_config_entry("session.disable_cpu_ep_fallback", "1")
+    provider = ("CUDAExecutionProvider", {
+        "use_tf32": "0",
+        "cudnn_conv_algo_search": "HEURISTIC",
+    })
+    net = ort.InferenceSession(str(weights), sess_options=options, providers=[provider])
+    if net.get_providers()[0] != "CUDAExecutionProvider":
+        raise RuntimeError("ONNX Runtime CUDA provider failed to initialize")
+    net.disable_fallback()
+    name = net.get_inputs()[0].name
+
+    def forward(blob):
+        return net.run(None, {name: blob})
+
     return forward

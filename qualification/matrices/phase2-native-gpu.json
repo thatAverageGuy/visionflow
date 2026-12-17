@@ -1,0 +1,77 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "tiny-ort-cuda",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort-cuda",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ],
+        "fps": 59.94006309148265
+      },
+      "max_frames": 12
+    },
+    {
+      "name": "fp32-ort-cuda",
+      "video": "local/phase2/ottawa-native-prefix.mkv",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "ort-cuda",
+        "model": "yolox",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "expected_frames": 12,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              64,
+              518.4
+            ],
+            "end": [
+              851.2,
+              518.4
+            ]
+          }
+        ],
+        "fps": 59.94006309148265
+      },
+      "max_frames": 12
+    }
+  ]
+}

@@ -60,14 +60,16 @@ def main():
     if not cases or repetitions < 1:
         parser.error("matrix must contain cases and positive repetitions")
     args.output.mkdir(parents=True)
+    cuda = any((case.get("backend") or {}).get("runtime") == "ort-cuda" for case in cases)
     environment = {
-        "schema": "visionflow.cpu-benchmark/v1",
+        "schema": "visionflow.cuda-benchmark/v1" if cuda else "visionflow.cpu-benchmark/v1",
         "platform": platform.platform(), "python": platform.python_version(),
         "cpu_affinity": sorted(os.sched_getaffinity(0)),
         "cpu": next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                      if line.startswith("model name")), platform.processor()),
         "packages": {name: version(name) for name in
-                     ("visionflow-workspace", "opencv-python", "onnxruntime", "openvino", "numpy", "trackers")},
+                     ("visionflow-workspace", "opencv-python", "onnxruntime", "onnxruntime-gpu",
+                      "openvino", "numpy", "trackers")},
         "ffmpeg": subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0],
         "git": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()),

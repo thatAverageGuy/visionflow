@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from .cache import Box
-from .inference import cpu_forward
+from .inference import cpu_forward, cuda_forward
 
 CLASSES = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 
@@ -18,7 +18,7 @@ class YoloX:
             raise ValueError("YOLOX input must be a positive multiple of 32")
         self.input_size = input_size
         self.last_stage_ns: dict[str, int] = {}
-        self.forward = cpu_forward(weights, runtime)
+        self.forward = cuda_forward(weights) if runtime == "ort-cuda" else cpu_forward(weights, runtime)
         self.threshold = threshold
         self.grid = np.concatenate([np.indices((input_size//n, input_size//n))[::-1].reshape(2, -1).T
                                     for n in (8, 16, 32)])
