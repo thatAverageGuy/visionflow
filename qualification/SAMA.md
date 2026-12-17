@@ -35,3 +35,11 @@ python guard.py --seconds 95 python -m tools.sama_recall "$p" \
 The unmodified dataset responses, image bytes and generated SHA-256 manifest
 are kept locally. Viewer URLs expire. Repeat the row requests before
 downloading again and compare the JPEG checksums with the frozen manifest.
+
+## Measured development result
+
+| Conditions | Frames | Labeled boxes | Original matches / median ms | Tiny matches / median ms |
+| --- | ---: | ---: | ---: | ---: |
+| All | 42 | 203 | 109 / 1215.10 | 85 / 192.57 |
+| Day | 36 | 181 | 104 / 1216.12 | 84 / 192.57 |
+| Night | 6 | 22 | 5 / 1212.21 | 1 / 193.47 |
