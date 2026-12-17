@@ -49,6 +49,8 @@ development, after inference had already run on the clip. Treat Tokyo as
 development material. The camera also moves slightly, so reviewers should
 record exclusion intervals.
 
+**Update 2026-12-18:** the owner said there is no human reviewer, so Claude reviewed Ottawa. See [AI-REVIEW.md](AI-REVIEW.md). Tokyo was rejected as an edited montage. The two-person requirement below is still unmet.
+
 **This is the one remaining human step.** Two people review independently
 using copies of [review-template.csv](review-template.csv). Neither sees the
 other's rows or any model output. No review has been recorded.

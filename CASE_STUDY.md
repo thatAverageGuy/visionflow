@@ -124,3 +124,11 @@ per-direction counts, trajectories, zone occupancy for sparse scenes, and a
 measured accuracy report on the client's own labelled clips. **Not yet:**
 crowd counting, pedestrian counting at long range without tiling, cross-camera
 identity, or any accuracy claim before the two-person review.
+
+There was no human reviewer, so the owner had Claude review the Ottawa clip
+frame by frame. The counter matched all 7 reviewed crossings in count and
+direction, with no false or missed events. Its crossing times run a median
+0.45 s late because it anchors on the box centre rather than the bottom edge.
+This is AI review of a previously exposed development clip, not independent
+human qualification. The Tokyo clip turned out to be an edited montage and was
+excluded. See [AI-REVIEW.md](qualification/AI-REVIEW.md).

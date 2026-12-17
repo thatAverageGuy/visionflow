@@ -9,7 +9,7 @@ has not happened.
 
 | Capability | Status | Evidence | Limits |
 | --- | --- | --- | --- |
-| Directional line counting, per class | Implemented | Ottawa 7 events / 20 s; 3/3 exploratory labels ([SCHEDULING.md](SCHEDULING.md)) | Labels are exploratory, one reviewer, 0–9.5 s only |
+| Directional line counting, per class | Implemented | Ottawa 7/7 against AI-reviewed labels over the full 20 s ([AI-REVIEW.md](AI-REVIEW.md)) | AI review, not human; one previously exposed clip; centre anchor runs 0.24–0.68 s later than bottom-centre labels |
 | Gate-based net occupancy | Implemented | Unit tests; Sama occupancy check ([SAMA.md](SAMA.md)) | Needs entry direction on every gate and a trusted start count |
 | Polygon zones: enter, exit, dwell, live occupancy | Implemented | Tokyo crosswalk run below | Dense crowds produce chatter; see below |
 | Multi-object tracking (SORT, ByteTrack) | Implemented | PIE HOTA/IDF1 dev + validation ([TRACKING.md](TRACKING.md)) | PIE labels are not exhaustive, so precision-side metrics are pessimistic |
@@ -42,6 +42,8 @@ under half a second on a 120-pixel band is not plausible for walking people.
 The cause is identity swaps and reference-point jitter inside a crowd of
 roughly 150 visible people (frame check at 30 s). Wider deadbands and a three-frame
 confirmation halve the repeats but do not remove them.
+
+**Correction after AI review (2026-12-18).** The Tokyo source is an edited montage. Scene detection finds hard cuts at 12.5, 30.7, 36.2, 39.1, 45.8, 49.4, 52.0 and 54.4 s, plus a dissolve near 20 s. Fixed-pixel gates and zones land on different ground in each shot, so part of the chatter above comes from cuts, not only from crowd density. See [AI-REVIEW.md](AI-REVIEW.md). A fixed crowd camera is needed to measure crowd counting.
 
 **Conclusion.** Zone dwell and line counts in dense crowds are not
 qualified. For sparse to moderate scenes (Ottawa, PIE street scenes) the same

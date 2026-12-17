@@ -1,0 +1,8 @@
+clip,camera_group,reviewer,gate,category,direction,crossing_time,source_frame,visibility,ambiguity_reason
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,2.33,140,full,"none (sedan); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,4.81,288,full,"none (SUV); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,8.06,483,full,"none (red crossover); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,11.40,683,full,"none (sedan); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,13.27,795,full,"none (white SUV); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,16.40,983,full,"none (black SUV); bottom-centre anchor, ±0.05 s"
+ottawa,ottawa,claude-ai-review,approach,car,negative_to_positive,18.43,1105,full,"none (grey SUV); bottom-centre anchor, ±0.05 s"
