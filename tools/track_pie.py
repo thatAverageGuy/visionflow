@@ -20,7 +20,7 @@ from scipy.optimize import linear_sum_assignment
 from tools.audit_pie import SPLITS
 from visionflow.box_tracking import BoxTracker
 from visionflow.detection import TiledDetector, YoloX
-from visionflow.relink import Relinker
+from visionflow.relink import Relinker, SplitRelinker
 from visionflow.mot_metrics import evaluate, iou_matrix
 from visionflow.video import open_frames, probe
 
@@ -100,6 +100,7 @@ def main():
     parser.add_argument("--tiles", action="store_true", help="full frame plus four 60%% crops")
     parser.add_argument("--relink", action="store_true", help="appearance re-association of lost tracks")
     parser.add_argument("--relink-appearance", type=float, default=.35)
+    parser.add_argument("--reid", type=Path, help="OSNet ONNX for learned relink embeddings")
     args = parser.parse_args()
     record = json.loads(args.record.read_text())
     clip = args.record.with_name(record["clip"])
@@ -113,7 +114,14 @@ def main():
     trackers = {name: BoxTracker(name, 30.0, args.lost_buffer) for name in args.trackers.split(",")}
     predicted = {name: {g: defaultdict(list) for g in GROUPS} for name in trackers}
     trajectories = {name: defaultdict(list) for name in trackers}
-    relinkers = {name: Relinker(max_appearance=args.relink_appearance) for name in trackers} if args.relink else {}
+    person_options = {}
+    if args.reid:
+        # Learned person embedding for pedestrians; colour signature for vehicles.
+        from visionflow.reid import OsnetEmbedder, cosine_distance
+        person_options = dict(embed=OsnetEmbedder(args.reid), compare=cosine_distance)
+    relinkers = ({name: SplitRelinker(Relinker(max_appearance=args.relink_appearance, **person_options),
+                                      Relinker(max_appearance=args.relink_appearance))
+                  for name in trackers} if args.relink else {})
     detector_ns = []
     for index, _, image in open_frames(clip, args.decoder):
         frame = record["first_source_frame"] + index
@@ -140,7 +148,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     report = dict(schema="visionflow.pie-tracking/v1", video=record["video"], split=SPLITS[record["video"].split("/")[0]],
                   frames=[first, last], clip_sha256=record["clip_sha256"], weights=args.weights.name,
-                  input_size=args.input_size, tiles=args.tiles, relink=args.relink,
+                  input_size=args.input_size, tiles=args.tiles, relink=args.relink, reid=args.reid.name if args.reid else None,
+                  relink_appearance=args.relink_appearance,
                   relinks={n: r.relinks for n, r in relinkers.items()}, threshold=args.threshold, lost_buffer=args.lost_buffer,
                   source=[width, height], detector_ms_p50=float(np.median(detector_ns[1:]))/1e6, results={})
     for name in trackers:

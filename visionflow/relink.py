@@ -46,13 +46,16 @@ class _Track:
 
 class Relinker:
     def __init__(self, *, max_gap: int = 90, max_distance: float = 4.0,
-                 max_appearance: float = .35, samples: int = 8):
+                 max_appearance: float = .35, samples: int = 8,
+                 embed=signature, compare=distance):
         self.max_gap, self.max_distance = max_gap, max_distance
         self.max_appearance, self.samples = max_appearance, samples
         self.tracks: dict[int, _Track] = {}
         self.alias: dict[int, int] = {}
         self.pending: dict[int, _Track] = {}
         self.relinks = 0
+        # embed(image, xyxy) -> vector or None; compare(a, b) -> distance.
+        self.embed, self.compare = embed, compare
 
     def _candidates(self, frame, new):
         x1, y1, x2, y2 = new.box
@@ -85,14 +88,14 @@ class Relinker:
             else:
                 # First sighting of a tracker id: try to inherit a lost id.
                 new = _Track(category, frame, tuple(xyxy))
-                sig = signature(image, xyxy)
+                sig = self.embed(image, xyxy)
                 best = None
                 if sig is not None:
                     for old_id, old in self._candidates(frame, new):
                         app = old.appearance()
                         if app is None:
                             continue
-                        d = distance(sig, app)
+                        d = self.compare(sig, app)
                         if d <= self.max_appearance and (best is None or d < best[0]):
                             best = (d, old_id)
                 stable = identifier
@@ -113,7 +116,7 @@ class Relinker:
             track = self.tracks[stable]
             track.last_frame, track.box = frame, tuple(xyxy)
             if len(track.signatures) < self.samples or frame % 10 == 0:
-                sig = signature(image, xyxy)
+                sig = self.embed(image, xyxy)
                 if sig is not None:
                     track.signatures = (track.signatures+[sig])[-self.samples:]
             out.append((stable, xyxy, score, category))
@@ -122,3 +125,22 @@ class Relinker:
         self.alias = {k: v for k, v in self.alias.items() if v in self.tracks}
         return tuple(out)
 
+
+
+class SplitRelinker:
+    """Route people (COCO 0) and everything else to separate relinkers.
+
+    Tracker ids are unique per category, so the two id spaces cannot collide
+    as long as the tracker keeps categories apart (BoxTracker does).
+    """
+
+    def __init__(self, people: Relinker, others: Relinker):
+        self.people, self.others = people, others
+
+    @property
+    def relinks(self):
+        return self.people.relinks+self.others.relinks
+
+    def update(self, frame, image, rows):
+        return (self.people.update(frame, image, tuple(r for r in rows if r[3] == 0))
+                + self.others.update(frame, image, tuple(r for r in rows if r[3] != 0)))

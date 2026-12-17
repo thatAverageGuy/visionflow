@@ -103,5 +103,30 @@
    "960+relink": 0.24
   },
   "note": "third configuration family evaluated on validation; set06 is now reused and is no longer a clean held-out estimate for further tuning"
+ },
+ "addendum_reid_2026-12-18": {
+  "frozen_before_test_window": true,
+  "fresh_window": "set05/video_0001 @2640 (validation split, never used before; chosen as the 30 s span with most occluded pedestrian boxes, by annotations only)",
+  "configs": {
+   "base": "640 ByteTrack lb30",
+   "colour": "base + colour relink 0.25",
+   "hybrid": "base + OSNet-AIN x1.0 relink (cosine 0.25) for people, colour 0.25 for vehicles"
+  },
+  "development_mean_hota": {
+   "base": 0.238,
+   "colour": 0.2545,
+   "hybrid": 0.2545
+  },
+  "development_ped_id_survival": {
+   "base": "22/84",
+   "colour": "33/84",
+   "hybrid": "41/84"
+  },
+  "osnet_weights": {
+   "file": "osnet_ain_x1_0.pt",
+   "sha256": "34c24e98b6b70c8b62480f846fd0d581aa2fd1535bc0276aecf1f10430b731d1",
+   "onnx_sha256_prefix": "abaa74e259d8ebf5",
+   "licence": "MIT distribution; trained on research-only MSMT17, DukeMTMC-reID, CUHK03; owner accepted for showcase use 2026-12-18"
+  }
  }
 }
