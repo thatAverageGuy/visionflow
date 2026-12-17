@@ -9,7 +9,7 @@ from time import perf_counter_ns
 import cv2
 from PIL import Image
 import torch
-from transformers import RTDetrImageProcessor, RtDetrV2ForObjectDetection
+from transformers import RTDetrImageProcessor, RTDetrV2ForObjectDetection
 
 
 def main():
@@ -29,7 +29,7 @@ def main():
     torch.cuda.init()
     initialized = perf_counter_ns()
     processor = RTDetrImageProcessor.from_pretrained(args.model, local_files_only=True)
-    model = RtDetrV2ForObjectDetection.from_pretrained(args.model, local_files_only=True).eval().cuda()
+    model = RTDetrV2ForObjectDetection.from_pretrained(args.model, local_files_only=True).eval().cuda()
     torch.cuda.synchronize()
     loaded = perf_counter_ns()
     print(json.dumps(dict(kind="startup", torch=torch.__version__, precision=args.precision,

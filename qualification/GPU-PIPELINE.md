@@ -94,3 +94,68 @@ $P -m tools.guard_gpu --seconds 900 $P -m tools.qualify_cpu \
 Matrices are under `local/phase2/gpu-pilot/*-matrix.json`. Ledger SHA-256:
 ort-native-v2 `221b9758…dd977e7`, decode-12 `236003b6…49654363`,
 decode-600 `7c6f9718…013491f2`, nvenc-600 `061b13ff…7391ca`.
+
+## Host CPU reduction and multi-camera capacity · later 2026-12-17
+
+**Box decoding** (`333e5de`): the per-anchor Python loop is vectorized. A
+regression test pins equality with the original loop. 4.9 → 1.2 ms per decode
+on dense synthetic outputs.
+
+**CUDA graphs** (`a74cc27`, runtime `ort-cuda-graph`): eager ORT CUDA spun the
+host thread for the whole call (CPU time equalled wall time). Graph replay
+through fixed device buffers with `cudaDeviceScheduleBlockingSync` produced
+bit-identical outputs. Host CPU per model call: Tiny 3.86 → 1.58 ms,
+original 8.83 → 3.46 ms. Blocking sync alone saved little on Tiny because
+launch overhead dominates.
+
+600-frame single camera, NVDEC + NVENC, three fresh workers:
+
+| Case | Job FPS | Warm p50 ms | Guard CPU-seconds, 6 runs |
+| --- | ---: | ---: | ---: |
+| Tiny, eager CUDA | 37.62 | 12.2 | 118.8 (both models) |
+| Tiny, CUDA graph | **43.89** | 7.7 | 96.2 (both models) |
+| Original, eager CUDA | 30.80 | 18.3 | |
+| Original, CUDA graph | **31.41** | 17.3 | |
+
+Every crossing, timestamp and confidence matched the eager runs exactly.
+
+**Multi-camera** (`tools/multi_stream.py`, one worker per E-core 8–11):
+
+| Streams × model | Aggregate FPS | Per stream | Outcome |
+| --- | ---: | ---: | --- |
+| 1 × Tiny eager | 34.9 | 37.7 | ok |
+| 2 × Tiny eager | 56.3 | 30.1 / 30.0 | ok; 3 streams hit CPU stop |
+| 2 × Tiny graph | **66.6** | 36.5 / 35.9 | ok; repeat 2 hit CPU stop |
+| 2 × original eager | 42.2 | 22.2 / 22.2 | ok; repeat 2 hit CPU stop |
+
+All completed runs had zero drops and the same three crossings per stream.
+The GPU never exceeded 66°C or about 56% utilization. Every stop was the
+85°C CPU-package gate (one package-throttle event also recorded during the
+first 3-stream attempt). **Capacity on this laptop is limited by CPU
+thermals, not by the GPU.** Remaining host work per frame is roughly
+NVDEC download plus YUV→BGR (~7 ms CPU in the decode child), packed-BGR
+pipe transfer to NVENC (~3 ms), and ~12 ms in the Python host (ORT call
+~1.6–3.5 ms, preprocessing ~2 ms, tracking, rendering, pipe copies).
+Next levers: GPU-side resize/normalize and colour conversion so full
+1080p BGR frames never cross the host, which would also remove most pipe
+traffic.
+
+## RT-DETRv2 R18 eager PyTorch (`tools/benchmark_rtdetr_gpu.py`)
+
+Fixed the class import (`RTDetrV2ForObjectDetection`). torch 2.9.1+cu130,
+transformers 4.57.3, TF32 off, 12 native 1080p FFV1 frames, warm repeat:
+
+| Precision / batch | Model ms per frame | HF preprocess ms | Peak torch MiB |
+| --- | ---: | ---: | ---: |
+| FP32 b1 | 23.3 | 30.6 | 198 |
+| FP32 b4 | 17.4 | 30.9 | 516 |
+| FP16 autocast b1 | 30.1 | 30.7 | 195 |
+| FP16 autocast b4 | 12.8 | 30.7 | 440 |
+
+Eager RT-DETRv2 is 2.5–5× slower per frame than YOLOX original on ORT CUDA.
+FP16 autocast only helps with batching. The Hugging Face image processor alone
+costs about 31 ms of CPU per frame, so it is unusable in the production path as
+is. An ONNX/TensorRT export with GPU preprocessing is required before any fair
+comparison. No accuracy comparison: there are no labels for these frames.
+TensorRT libraries are not installed. ORT lists the TensorRT EP, but
+`libnvinfer` is absent.
