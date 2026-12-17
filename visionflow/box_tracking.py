@@ -9,7 +9,15 @@ from .core import Observation
 
 class BoxTracker:
     def __init__(self, method: str, fps: float):
-        self.method = {"sort": SORTTracker, "bytetrack": ByteTrackTracker}[method]
+        self.name = method
+        if method == "ocsort":
+            try:
+                from trackers import OCSORTTracker
+            except ImportError as exc:
+                raise ValueError("OC-SORT requires the pinned research tracker environment") from exc
+            self.method = OCSORTTracker
+        else:
+            self.method = {"sort": SORTTracker, "bytetrack": ByteTrackTracker}[method]
         self.fps = fps
         self.reset()
 
@@ -38,11 +46,14 @@ class BoxTracker:
         results = []
         for category in sorted(self.trackers.keys() | {box.category for box in boxes}):
             if category not in self.trackers:
-                options = {"high_conf_det_threshold": 0.35} if self.method is ByteTrackTracker else {}
+                options = {}
+                if self.name in {"sort", "bytetrack"}:
+                    options["track_activation_threshold"] = .35
+                if self.name in {"ocsort", "bytetrack"}:
+                    options["high_conf_det_threshold"] = .35
                 self.trackers[category] = self.method(
                     frame_rate=self.fps, minimum_consecutive_frames=2,
-                    track_activation_threshold=0.35, minimum_iou_threshold=0.1,
-                    lost_track_buffer=30, **options)
+                    minimum_iou_threshold=.1, lost_track_buffer=30, **options)
             candidates = [b for b in boxes if b.category == category]
             detections = (sv.Detections(
                 xyxy=np.array([(b.x, b.y, b.x+b.width, b.y+b.height) for b in candidates]),

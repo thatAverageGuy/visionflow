@@ -9,6 +9,7 @@ from time import time
 
 from .core import Event
 from .workspace import encode
+from .zones import ZoneEvent
 
 
 class EventOutbox:
@@ -38,17 +39,37 @@ class EventOutbox:
                               (stream,)).fetchone()[0]
 
     def append(self,stream: str, event: Event):
-        key=[stream,event.epoch,event.frame,event.track,event.line,event.direction]
-        event_id=sha256(encode(key).encode()).hexdigest()
-        payload=encode(asdict(event))
+        return self.append_frame(stream,event.epoch,event.frame,(event,))[0]
+
+    def append_frame(self, stream: str, epoch: int, frame: int,
+                     crossings: tuple[Event,...]=(), zones: tuple[ZoneEvent,...]=()):
+        """Commit every transition from a frame in one SQLite transaction."""
+        records=[]
+        for event in crossings:
+            if event.epoch != epoch or event.frame != frame:
+                raise ValueError("crossing belongs to another frame")
+            key=[stream,epoch,frame,event.track,event.line,event.direction]
+            records.append((key,asdict(event)))
+        for event in zones:
+            key=["zone",stream,epoch,frame,event.track,event.zone,event.kind]
+            records.append((key,dict(asdict(event),epoch=epoch,frame=frame)))
+        if not records:
+            return []
+
+        cursors=[]
         with closing(self.connect()) as db, db:
-            db.execute("""INSERT INTO outbox(event_id,stream,epoch,payload,committed)
-                VALUES (?,?,?,?,?) ON CONFLICT(event_id) DO NOTHING""",
-                       (event_id,stream,event.epoch,payload,time()))
-            existing=db.execute("SELECT payload,cursor FROM outbox WHERE event_id=?",(event_id,)).fetchone()
-            if existing["payload"] != payload:
-                raise ValueError("replayed event differs from durable record")
-            return existing["cursor"]
+            committed=time()
+            for key, event in records:
+                event_id=sha256(encode(key).encode()).hexdigest()
+                payload=encode(event)
+                db.execute("""INSERT INTO outbox(event_id,stream,epoch,payload,committed)
+                    VALUES (?,?,?,?,?) ON CONFLICT(event_id) DO NOTHING""",
+                           (event_id,stream,epoch,payload,committed))
+                existing=db.execute("SELECT payload,cursor FROM outbox WHERE event_id=?",(event_id,)).fetchone()
+                if existing["payload"] != payload:
+                    raise ValueError("replayed event differs from durable record")
+                cursors.append(existing["cursor"])
+        return cursors
 
     def events(self,stream: str,after: int=0,limit: int=100):
         if after < 0 or not 1 <= limit <= 250:

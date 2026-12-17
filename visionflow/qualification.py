@@ -38,6 +38,13 @@ def validate_corpus(document, root=None):
                                     or row["annotation_provenance"] != "human"
                                     or not row.get("labels_file") or not row.get("labels_sha256")):
             raise ValueError(f"commercial event scoring requires rights and human labels: {key}")
+        if row.get("admitted"):
+            count, review, reviewers = row.get("label_count"), row.get("review_fraction",0), row.get("reviewers",1)
+            if (type(count) is not int or count < 0 or type(review) not in (int,float)
+                    or not 0 <= review <= 1 or type(reviewers) is not int or reviewers < 1):
+                raise ValueError(f"invalid label or review count: {key}")
+            if review > 0 and reviewers < 2:
+                raise ValueError(f"double review requires two reviewers: {key}")
         if root is not None:
             for kind in ("source", "labels"):
                 if kind == "labels" and not row.get("labels_file"):
@@ -47,6 +54,10 @@ def validate_corpus(document, root=None):
                     raise ValueError(f"file leaves corpus root: {key}")
                 if digest(path) != row[f"{kind}_sha256"]:
                     raise ValueError(f"fingerprint mismatch for {key} {kind}")
+                if kind == "labels" and row.get("admitted"):
+                    labels = read_rows(path,"time",{key})
+                    if len(labels) != row["label_count"] or len(set(labels)) != len(labels):
+                        raise ValueError(f"label count mismatch or duplicated label: {key}")
     return {split: sum(value == split for value in groups.values()) for split in sorted(SPLITS)}
 
 
@@ -131,3 +142,40 @@ def evaluate(rows, truth, predictions, tolerance=.6, *, bootstrap_repeats=2000):
             "by_camera": {k:summarize(v) for k,v in sorted(camera.items())},
             "by_class": {k:summarize(v) for k,v in sorted(classes.items())},
             "by_condition": {k:summarize(v) for k,v in sorted(conditions.items())}}
+
+
+def disposition(protocol, corpus, scored_rows, labels, score, split):
+    """Separate one-split diagnostics from the frozen qualification decision."""
+    if split != "test":
+        return {"status":"exploratory","reason":"selection split"}
+    requirements = protocol["corpus"]
+    group_counts = defaultdict(set)
+    for row in corpus["clips"]:
+        if row.get("admitted"):
+            group_counts[row["split"]].add(row["camera_group"])
+    test_classes = defaultdict(int)
+    for (_,_,_,category),_ in labels:
+        test_classes[category]+=1
+    total_labels = sum(row.get("label_count",0) for row in corpus["clips"] if row.get("admitted"))
+    missing = [name for name,count in requirements["minimum_camera_groups"].items()
+               if len(group_counts[name]) < count]
+    if (missing or total_labels < requirements["minimum_crossings"]
+            or len(labels) < requirements["minimum_test_crossings"]
+            or any(test_classes[c] < requirements["minimum_test_crossings_per_primary_class"]
+                   for c in ("vehicle","person"))
+            or not all(row.get("review_fraction",0) >= requirements["double_review_fraction"]
+                       for row in scored_rows)):
+        return {"status":"insufficient_evidence","camera_groups_below_minimum":missing,
+                "declared_independent_crossings":total_labels,"test_crossings":len(labels)}
+    gates = protocol["gates"]
+    interval=score["camera_bootstrap_f1_95"]
+    checks = {
+        "f1":(score["overall"]["f1"] or 0) >= gates["f1_micro"],
+        "class_f1":all((score["by_class"].get(name,{}).get("f1") or 0) >= gates["class_f1"]
+                       for name in ("vehicle","person")),
+        "count_error":score["normalized_directional_count_error"] is not None
+                      and score["normalized_directional_count_error"] <= gates["normalized_directional_count_error_max"],
+        "duplicates":score["duplicate_rate"] is not None and score["duplicate_rate"] <= gates["duplicate_rate_max"],
+        "confidence":interval is not None and interval[0] >= gates["camera_bootstrap_f1_lower95"],
+    }
+    return {"status":"passed" if all(checks.values()) else "failed", "checks":checks}

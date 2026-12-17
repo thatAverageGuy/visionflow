@@ -254,3 +254,45 @@ def test_packaged_headless_pipeline(tmp_path, source, monkeypatch):
     assert result["summary"]["events_count"]==2
     with pytest.raises(SystemExit):
         main()
+
+
+def test_publication_rolls_back_event_index_when_artifact_rename_hits_enospc(tmp_path, source, monkeypatch):
+    import errno
+    import sqlite3
+    from visionflow.workspace import Workspace
+
+    work=Workspace(tmp_path/"space")
+    work.prepare()
+    first=tmp_path/"source-copy.avi"
+    first.write_bytes(source.read_bytes())
+    asset=work.register(first,kind="video",name="clip.avi",suffix=".avi",digest=digest(source),
+                        size=source.stat().st_size,metadata={})
+    job=work.submit(asset["id"],None,SAMPLE)
+    work.claim()
+    staging=tmp_path/"staging"
+    staging.mkdir()
+    (staging/"events.jsonl").write_text(json.dumps(
+        {"line":"gate","direction":"negative_to_positive","category":2})+"\n")
+    def exhaust(_path,_destination):
+        raise OSError(errno.ENOSPC,"simulated full filesystem")
+    monkeypatch.setattr(Path,"rename",exhaust)
+    with pytest.raises(OSError) as error:
+        work.publish(job["id"],staging,{})
+    assert error.value.errno==errno.ENOSPC
+    with sqlite3.connect(work.root/"workspace.sqlite3") as db:
+        assert db.execute("SELECT count(*) FROM events").fetchone()[0]==0
+    assert not (work.root/"runs"/job["id"]).exists()
+
+
+def test_zone_only_analysis_streams_zone_events(tmp_path, source):
+    import io
+
+    zones=io.StringIO()
+    config=Config.model_validate(SAMPLE | dict(gates=[],zones=[
+        dict(name="lane",vertices=[(200,70),(380,70),(380,240),(200,240)],initially_empty=True)
+    ]))
+    result=process(source,config,zone_sink=zones,collect=False)
+    rows=list(map(json.loads,zones.getvalue().splitlines()))
+    assert result["events_count"]==0
+    assert {row["kind"] for row in rows} >= {"enter","exit"}
+    assert result["zone_occupancy"]=={"lane":0}

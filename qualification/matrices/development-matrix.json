@@ -1,0 +1,423 @@
+{
+  "repetitions": 1,
+  "cases": [
+    {
+      "name": "cobble-full",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "cobble-stride2",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detect_every": 2
+      }
+    },
+    {
+      "name": "cobble-adaptive",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detector_budget_hz": 2.5
+      }
+    },
+    {
+      "name": "cobble-tiny-ort",
+      "video": "local/quality-assets/cobble.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "cobble-nanodet-fp32",
+      "video": "local/quality-assets/cobble.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "cobble-nanodet-int8",
+      "video": "local/quality-assets/cobble.avi",
+      "weights": "local/production-models/nanodet-int8.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-full",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-stride2",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detect_every": 2
+      }
+    },
+    {
+      "name": "night-adaptive",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detector_budget_hz": 2.5
+      }
+    },
+    {
+      "name": "night-tiny-ort",
+      "video": "local/quality-assets/night.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-nanodet-fp32",
+      "video": "local/quality-assets/night.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-nanodet-int8",
+      "video": "local/quality-assets/night.avi",
+      "weights": "local/production-models/nanodet-int8.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    }
+  ]
+}

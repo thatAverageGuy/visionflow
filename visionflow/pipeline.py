@@ -53,7 +53,7 @@ class Config(BaseModel):
     camera: str = Field(min_length=1, max_length=100)
     gates: list[Gate] = Field(default_factory=list, max_length=32)
     zones: list[Polygon] = Field(default_factory=list, max_length=32)
-    method: str = Field(pattern="^(motion|sort|bytetrack)$")
+    method: str = Field(pattern="^(motion|sort|bytetrack|ocsort)$")
     fps: float = Field(gt=0, le=120)
     classes: set[int] = Field(default_factory=lambda: set(CLASSES))
     confirm_crossing: int = Field(default=1, ge=1, le=5)
@@ -288,7 +288,10 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
     if not frame_count:
         raise ValueError("no decodable video frames")
     dropped = None if config.expected_frames is None else max(0, config.expected_frames-frame_count)
+    zone_occupancy = regions.occupancy() if regions else {}
+    if dropped:
+        zone_occupancy = dict.fromkeys(zone_occupancy)
     return dict(events=records, stages_ns=timings, frames=frame_count, events_count=event_count,
                 detection_frames=detection_frames, zone_events_count=zone_event_count,
-                zone_occupancy=regions.occupancy() if regions else {},
+                zone_occupancy=zone_occupancy,
                 dropped_frames=dropped, occupancy=occupancy.value if dropped in (0, None) else None)

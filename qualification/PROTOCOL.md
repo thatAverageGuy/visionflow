@@ -61,3 +61,7 @@ Keep processing local until authentication, source allowlisting, TLS,
 retention, and operator privacy have been qualified. GPU experiments require
 explicit hardware clearance. Sustained soak requires a separately cleared
 monitored host budget. Use controlled short faults for development now.
+
+See [the production engineering study](PRODUCTION.md) for the measured
+configuration frontiers, the deployment profile dispositions and
+reproduction commands.

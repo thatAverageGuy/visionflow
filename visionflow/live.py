@@ -80,6 +80,8 @@ def video_frames(container, stream_id, epoch, *, receive=monotonic_ns):
     for decoded in container.decode(stream):
         if decoded.pts is None or decoded.time_base is None:
             continue
+        if decoded.width*decoded.height > 4096*2160:
+            raise OSError("RTSP frame exceeds the configured pixel limit")
         current = decoded.pts * Fraction(decoded.time_base)
         if previous is not None and current <= previous:
             continue

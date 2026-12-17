@@ -49,6 +49,19 @@ def test_outbox_replays_and_deduplicates_after_restart(tmp_path):
         reopened.append("camera",replace(event,confidence=.8))
 
 
+def test_frame_batch_replays_and_rolls_back_on_conflict(tmp_path):
+    from visionflow.zones import ZoneEvent
+
+    ledger=EventOutbox(tmp_path/"live.sqlite3")
+    event=Event("camera",0,2,"gate","positive_to_negative",8,1.6,.95)
+    zone=ZoneEvent("aisle",2,"enter",1.6,None)
+    cursors=ledger.append_frame("camera",0,8,(event,),(zone,))
+    assert ledger.append_frame("camera",0,8,(event,),(zone,))==cursors
+    with pytest.raises(ValueError,match="differs"):
+        ledger.append_frame("camera",0,8,(replace(event,line="second"),replace(event,confidence=.8)))
+    assert [item["cursor"] for item in ledger.events("camera")]==cursors
+
+
 def test_rtsp_endpoint_allowlist():
     allowed=frozenset({"127.0.0.1"})
     check_source("rtsp://127.0.0.1:8554/camera",allowed)
@@ -77,3 +90,27 @@ def test_two_streams_process_independent_crossings_and_reject_old_epoch(tmp_path
     engines["one"].accept(Frame("one",1,0,0,0,image))
     assert engines["one"].accept(Frame("one",0,99,9.9,0,image))==[]
     assert engines["two"].epoch==0
+
+
+def test_live_zone_visit_is_committed_and_censored_at_reconnect(tmp_path):
+    from visionflow.cache import Box
+    from visionflow.pipeline import Config
+    from visionflow.stream_analytics import StreamAnalytics
+
+    def detect(image):
+        return (Box(int(image[0,0,0]),20,20,30,.99,2),)
+
+    cfg=Config(camera="cam",method="sort",fps=10,gates=[],zones=[
+        dict(name="aisle",vertices=[(45,0),(90,0),(90,100),(45,100)],initially_empty=True),
+    ])
+    ledger=EventOutbox(tmp_path/"live.sqlite3")
+    engine=StreamAnalytics("one",cfg,ledger,detect)
+    for i in range(10):
+        image=np.full((100,120,3),15+i*5,dtype=np.uint8)
+        engine.accept(Frame("one",0,i,i/10,0,image))
+    assert engine.regions.occupancy()=={"aisle":1}
+    engine.accept(Frame("one",1,0,0,0,image))
+    assert engine.regions.occupancy()=={"aisle":None}
+    assert [(row["event"]["epoch"],row["event"]["kind"]) for row in ledger.events("one")]==[
+        (0,"enter"),(0,"censored"),
+    ]

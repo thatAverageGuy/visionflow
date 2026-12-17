@@ -1,0 +1,149 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "ort-nanodet-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "openvino-nanodet-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "ort-nanodet-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-int8.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "openvino-nanodet-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-int8.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    }
+  ]
+}

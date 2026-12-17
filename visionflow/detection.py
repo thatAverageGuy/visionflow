@@ -65,3 +65,26 @@ class YoloX:
                                        [b.score for b in rows], [b.category for b in rows],
                                        self.threshold, 0.5)
         return tuple(rows[int(i)] for i in keep)
+
+
+class RoiDetector:
+    """Run a detector on a source crop and restore full-frame coordinates."""
+
+    def __init__(self, detector, rectangle: tuple[int,int,int,int]):
+        x,y,w,h=rectangle
+        if x < 0 or y < 0 or w < 1 or h < 1:
+            raise ValueError("ROI needs nonnegative origin and positive size")
+        self.detector,self.rectangle=detector,rectangle
+        self.last_stage_ns={}
+
+    def detect(self,image):
+        x,y,w,h=self.rectangle
+        if y+h>image.shape[0] or x+w>image.shape[1]:
+            raise ValueError("ROI lies outside source frame")
+        started=perf_counter_ns()
+        boxes=self.detector.detect(image[y:y+h,x:x+w])
+        shifted=tuple(Box(box.x+x,box.y+y,box.width,box.height,box.score,box.category)
+                      for box in boxes)
+        profile=getattr(self.detector,"last_stage_ns",{})
+        self.last_stage_ns=profile|{"roi_and_remap":max(0,perf_counter_ns()-started-sum(profile.values()))}
+        return shifted

@@ -39,6 +39,8 @@
       "labels_file": "labels/ottawa.jsonl",
       "labels_sha256": "1e58861fce92d6a4e1b94bfb7c0dea042c729f26f5fe8b3021e0decea436cc97",
       "reviewers": 1,
+      "review_fraction": 0,
+      "label_count": 3,
       "review_method": "Raw-frame 0.5 s contact sheet with manually placed gate, before inference",
       "validation_scope": "exploratory derivative",
       "interval_s": [

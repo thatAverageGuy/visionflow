@@ -52,3 +52,26 @@ SORT with every second frame sampled returned zero events. That last run
 processed fewer detector frames and revealed an accuracy cost of aggressive
 sampling. Full cadence remains the default. The dataset and scope limits
 for the independent vehicle study are in [VEHICLE_QUALITY.md](VEHICLE_QUALITY.md).
+
+## Production engineering study
+
+A second engineering pass extended the recorded workspace with opt-in CPU
+inference runtimes, detector-independent zones, bounded RTSP ingestion and
+an idempotent local event journal. A preserved CPU profile showed inference
+dominated end-to-end time. Switching the complete detector configuration
+to YOLOX Tiny and ONNX Runtime moved one independently annotated Ottawa
+camera from 0.79 to 4.74 FPS. Both configurations matched its three vehicle
+crossings. A faster NanoDet configuration reached 13.4 FPS on development
+but generated four false positives. Fixed half cadence and the first
+adaptive implementation both missed every known crossing. Using a separate
+measurement clock recovered two of three at the same detector budget.
+Neither the reduced-cadence nor faster NanoDet setting was promoted.
+
+A local two-feed RTSP exercise covered a publisher outage, reconnect and
+concurrent ingestion under queue pressure. It exposed dropped frames at a
+load well short of the desired production envelope. Epoch-scoped state
+and an atomic event journal make those conditions visible and preserve
+committed crossings. The [production engineering study](qualification/PRODUCTION.md)
+records tests, stage-level measurements, unmet gates and reproducible
+commands. The result supports continued local evaluation and makes clear
+what evidence is needed before a shared deployment or real-time claim.

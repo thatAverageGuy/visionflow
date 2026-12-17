@@ -1,0 +1,197 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "cobble-sort",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "cobble-bytetrack",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "bytetrack",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "cobble-ocsort",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "ocsort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-sort",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-bytetrack",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "bytetrack",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-ocsort",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "ocsort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    }
+  ]
+}

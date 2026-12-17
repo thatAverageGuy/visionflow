@@ -1,0 +1,221 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "openvino-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/assets/yolox-int8.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "yolox",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "openvino-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "yolox",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "tiny-ort",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "tiny-openvino",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "openvino",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "nanodet-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "nanodet-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/nanodet-int8.onnx",
+      "backend": {
+        "runtime": "opencv",
+        "model": "nanodet",
+        "input_size": 640
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    }
+  ]
+}

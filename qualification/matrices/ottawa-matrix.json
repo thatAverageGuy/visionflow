@@ -1,0 +1,73 @@
+{
+  "repetitions": 1,
+  "cases": [
+    {
+      "name": "yolox-int8-grouped",
+      "video": "local/production-corpus/ottawa-review.avi",
+      "weights": "local/assets/yolox-int8.onnx",
+      "backend": {
+        "runtime": "opencv"
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 48,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              16,
+              129.6
+            ],
+            "end": [
+              212.8,
+              129.6
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "tiny-ort-grouped",
+      "video": "local/production-corpus/ottawa-review.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416
+      },
+      "config": {
+        "camera": "ottawa",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 48,
+        "classes": [
+          2,
+          5,
+          7
+        ],
+        "group_enclosed_vehicles": true,
+        "gates": [
+          {
+            "name": "approach",
+            "start": [
+              16,
+              129.6
+            ],
+            "end": [
+              212.8,
+              129.6
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

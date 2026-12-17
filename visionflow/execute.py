@@ -15,7 +15,7 @@ from time import monotonic
 import cv2
 
 from . import __version__
-from .detection import YoloX
+from .detection import RoiDetector, YoloX
 from .encoder import H264Encoder
 from .fingerprint import digest
 from .nanodet import NanoDet
@@ -115,6 +115,8 @@ def execute(request):
             detector = YoloX(weights, threshold, runtime=backend["runtime"], input_size=backend.get("input_size", 640))
         else:
             raise ValueError("unsupported benchmark model")
+        if "roi" in backend:
+            detector = RoiDetector(detector, tuple(backend["roi"]))
     model_loaded = monotonic()
     with (
         (directory / "profile_detail.jsonl").open("x") as detail,

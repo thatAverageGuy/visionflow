@@ -94,17 +94,23 @@ class ZoneAnalytics:
             raise ValueError("inventory differs from current observed membership")
         self.unknown.discard(zone)
 
+    def end_observation(self):
+        """Censor visits that have no observed exit."""
+        events=[ZoneEvent(zone,track,"censored",record.last_seen,None)
+                for (zone,track),record in sorted(self.memberships.items()) if record.inside]
+        self.memberships.clear()
+        self.unknown.update(zone.name for zone in self.zones)
+        return events
+
     def update(self, stamp: float, observations: tuple[Observation,...], *, continuous=True):
         if not isfinite(stamp) or stamp <= self.last_time:
             raise ValueError("zone observations require increasing source time")
         if len({record.track for record in observations}) != len(observations):
             raise ValueError("duplicate zone observation")
         self.last_time=stamp
-        events=[]
-        if not continuous:
-            self.unknown.update(zone.name for zone in self.zones)
+        events=[] if continuous else self.end_observation()
         for key,record in tuple(self.memberships.items()):
-            if not continuous or stamp-record.last_seen > self.max_gap_s:
+            if stamp-record.last_seen > self.max_gap_s:
                 if record.inside:
                     zone, track=key
                     self.unknown.add(zone)

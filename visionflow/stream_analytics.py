@@ -41,12 +41,18 @@ class StreamAnalytics:
         self.epoch, self.sequence, self.pts_s=epoch,-1,None
         self.measurement_index=0
 
+    def end_observation(self):
+        if self.epoch is not None:
+            self.outbox.append_frame(self.stream,self.epoch,self.sequence+1,
+                                     zones=tuple(self.regions.end_observation()))
+
     def accept(self, frame: Frame):
         if frame.stream_id != self.stream:
             raise ValueError("frame belongs to a different stream")
         if frame.epoch != self.epoch:
             if self.epoch is not None and frame.epoch < self.epoch:
                 return []
+            self.end_observation()
             self.reset(frame.epoch)
         if frame.sequence <= self.sequence or self.pts_s is not None and frame.pts_s <= self.pts_s:
             return []
@@ -84,8 +90,10 @@ class StreamAnalytics:
             tracks=self.tracker.update(frame.sequence,detections)
         if self.scheduler and sample:
             self.scheduler.tracks=tracks
-        self.regions.update(frame.pts_s, tracks, continuous=continuous)
+        zones=self.regions.update(frame.pts_s, tracks, continuous=continuous)
         events=self.counter.update(frame.sequence,frame.pts_s,tracks,observed_frame=sample)
+        cursors=self.outbox.append_frame(self.stream,frame.epoch,frame.sequence,
+                                        tuple(replace(event,epoch=frame.epoch) for event in events),
+                                        tuple(zones))
         self.frames+=1
-        return [self.outbox.append(self.stream,replace(event,epoch=frame.epoch))
-                for event in events]
+        return cursors

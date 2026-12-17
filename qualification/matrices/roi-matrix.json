@@ -1,0 +1,91 @@
+{
+  "repetitions": 1,
+  "cases": [
+    {
+      "name": "cobble-tiny-ort-roi",
+      "video": "local/quality-assets/cobble.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416,
+        "roi": [
+          0,
+          85,
+          425,
+          185
+        ]
+      },
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-tiny-ort-roi",
+      "video": "local/quality-assets/night.avi",
+      "weights": "local/production-models/yolox-tiny.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "yolox",
+        "input_size": 416,
+        "roi": [
+          65,
+          55,
+          415,
+          187
+        ]
+      },
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    }
+  ]
+}

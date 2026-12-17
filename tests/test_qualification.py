@@ -34,6 +34,24 @@ def test_scores_separate_class_duplicates_and_unlabeled_direction():
     assert report["camera_bootstrap_f1_95"] is None
 
 
+def test_admission_requires_hashed_labels_to_match_declared_count(tmp_path):
+    from visionflow.fingerprint import digest
+
+    video=tmp_path/"a.avi"
+    video.write_bytes(b"fixture")
+    labels=tmp_path/"labels.jsonl"
+    labels.write_text('{"clip":"a","line":"gate","direction":"positive_to_negative","class":"vehicle","time":1}\n')
+    row=dict(clip="a",camera_group="group",split="test",source_sha256=digest(video),
+             source_url="https://example.invalid",author="A",license="example",
+             source_file=video.name,rights="commercial",annotation_provenance="human",
+             labels_file=labels.name,labels_sha256=digest(labels),label_count=2,admitted=True)
+    corpus=dict(schema="visionflow.corpus/v1",clips=[row])
+    with pytest.raises(ValueError,match="label count mismatch"):
+        validate_corpus(corpus,tmp_path)
+    row["label_count"]=1
+    assert validate_corpus(corpus,tmp_path)["test"]==1
+
+
 def test_time_based_admission_and_observed_confirmation():
     scheduler=BudgetScheduler(2.5,())
     frames=np.zeros((48,64,3),dtype=np.uint8)
@@ -60,3 +78,30 @@ def test_zone_dwell_and_gap_unknown():
     assert engine.occupancy()=={"entry":None}
     with pytest.raises(ValueError):
         Zone("bowtie",((0,0),(10,10),(0,10),(10,0)))
+
+
+def test_roi_maps_boxes_without_copying_the_input_view():
+    from visionflow.cache import Box
+    from visionflow.detection import RoiDetector
+
+    frame=np.zeros((32,48,3),dtype=np.uint8)
+    class Detector:
+        def detect(self,crop):
+            assert crop.shape==(10,16,3)
+            assert np.shares_memory(crop,frame)
+            return (Box(1,2,3,4,.9,2),)
+    detector=RoiDetector(Detector(),(6,8,16,10))
+    assert detector.detect(frame)==(Box(7,10,3,4,.9,2),)
+
+
+def test_small_perfect_score_cannot_pass_production_screen():
+    import json
+    from pathlib import Path
+    from visionflow.qualification import disposition
+
+    p=json.loads(Path("qualification/protocol.json").read_text())
+    row={"clip":"a","camera_group":"A","split":"test","admitted":True,"label_count":1}
+    label=(("a","gate","positive_to_negative","vehicle"),1)
+    result=evaluate([row],[label],[label])
+    assert result["overall"]["f1"]==1
+    assert disposition(p,{"clips":[row]},[row],[label],result,"test")["status"] == "insufficient_evidence"

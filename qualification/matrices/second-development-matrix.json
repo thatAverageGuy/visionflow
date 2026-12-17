@@ -1,0 +1,149 @@
+{
+  "repetitions": 1,
+  "cases": [
+    {
+      "name": "cobble-adaptive-measure",
+      "video": "local/quality-assets/cobble.avi",
+      "cache": "local/quality-assets/cobble.json",
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detector_budget_hz": 2.5,
+        "adaptive_measurement_clock": true
+      }
+    },
+    {
+      "name": "night-adaptive-measure",
+      "video": "local/quality-assets/night.avi",
+      "cache": "local/quality-assets/night.json",
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true,
+        "detector_budget_hz": 2.5,
+        "adaptive_measurement_clock": true
+      }
+    },
+    {
+      "name": "cobble-nanodet-fp32-ort-high",
+      "video": "local/quality-assets/cobble.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "nanodet",
+        "input_size": 640,
+        "threshold": 0.25
+      },
+      "config": {
+        "camera": "cobble",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 60,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    },
+    {
+      "name": "night-nanodet-fp32-ort-high",
+      "video": "local/quality-assets/night.avi",
+      "weights": "local/production-models/nanodet-fp32.onnx",
+      "backend": {
+        "runtime": "ort",
+        "model": "nanodet",
+        "input_size": 640,
+        "threshold": 0.25
+      },
+      "config": {
+        "camera": "night",
+        "method": "sort",
+        "fps": 5,
+        "expected_frames": 28,
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              345,
+              95
+            ],
+            "end": [
+              345,
+              210
+            ]
+          }
+        ],
+        "group_enclosed_vehicles": true
+      }
+    }
+  ]
+}

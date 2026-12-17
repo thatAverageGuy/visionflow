@@ -1,0 +1,39 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "opencv-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/assets/yolox-int8.onnx",
+      "backend": {
+        "runtime": "opencv"
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    }
+  ]
+}

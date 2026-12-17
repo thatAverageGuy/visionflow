@@ -1,0 +1,171 @@
+{
+  "repetitions": 3,
+  "cases": [
+    {
+      "name": "mog2",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "motion"
+      }
+    },
+    {
+      "name": "opencv-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/assets/yolox-int8.onnx",
+      "backend": {
+        "runtime": "opencv"
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "opencv-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "opencv"
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "ort-int8",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/assets/yolox-int8.onnx",
+      "backend": {
+        "runtime": "ort"
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    },
+    {
+      "name": "ort-fp32",
+      "video": "local/production-benchmark/cobble-8.avi",
+      "weights": "local/production-models/yolox-fp32.onnx",
+      "backend": {
+        "runtime": "ort"
+      },
+      "config": {
+        "camera": "cobble",
+        "fps": 5,
+        "expected_frames": 8,
+        "gates": [
+          {
+            "name": "gate",
+            "start": [
+              225,
+              150
+            ],
+            "end": [
+              225,
+              250
+            ]
+          }
+        ],
+        "classes": [
+          1,
+          2,
+          3,
+          5,
+          7
+        ],
+        "method": "sort"
+      }
+    }
+  ]
+}
