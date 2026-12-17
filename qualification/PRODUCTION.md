@@ -78,8 +78,8 @@ fixture publishers and can double-count shared pages.
 
 The Ottawa comparison changed runtime, model architecture, input resolution
 and precision together. The measured 5.98× gain belongs to that configuration
-pair. The new exploratory camera was labeled before inference and has one
-reviewer. It has no defensible camera-level confidence interval. The gate
+pair. Codex visually labeled source frames before inference. A human reviewer
+has yet to confirm the labels. It has no defensible camera-level confidence interval. The gate
 was scored at 5 FPS and 480×270, a derivative of the native recording.
 [Source footage and terms](https://commons.wikimedia.org/wiki/File:Temporary_traffic_signal_at_Colonel_By_Drive.webm)
 
@@ -150,7 +150,7 @@ fixture experiments establish mechanics of recovery and overload. They
 cannot establish long-term leak rates, sustained network resilience or
 operational capacity.
 
-The final dual-stream MOG2 replay covered two epochs on the interrupted
+An intermediate dual-stream MOG2 replay covered two epochs on the interrupted
 stream. It reconnected after 3.33 s. The interrupted stream processed 188
 frames and dropped 48 in the queue. The continuous stream processed 306
 and dropped 25. Six interrupted-stream event commits measured 33.94–62.68
@@ -179,7 +179,7 @@ host libraries and operating-system packages are outside that scope.
 
 The ledger distinguishes licensed candidates, technical exclusions and
 admitted reviewed clips. Ottawa is the only admitted new exploratory
-validation camera. It has three labels and no independent second review.
+validation camera. It has three visually reviewed labels and no human review.
 The frozen production gate requires 400 labels, six untouched test camera
 groups, 120 test labels, and supported primary classes. Montreal winter traffic
 and dense Shibuya pedestrians are development candidates. PIE offers
@@ -196,3 +196,25 @@ Benchmark the strongest full-cadence model there before comparing a
 gap-aware scheduler at equal compute. A production handoff requires
 deployment-profile quality and latency gates, a separate monitored soak
 host budget, privacy and retention controls, and supported model rights.
+
+### PIE moving-camera research lane
+
+The pinned PIE annotation revision is `7ffa27bcc9743ae242429bc37bdd886fcdf4ee45`.
+Both checked archives were inventoried without reading test labels.
+The upstream split groups continuous captures by recording set, with three
+development sets, two validation sets and one test set. The inventory contains
+23 development clips, 11 validation clips and 19 sealed test clips.
+There are 257 development and 55 validation pedestrian crossings in the
+behavior attribute labels and 445,512 development-plus-validation pedestrian
+boxes. The associated 309,296 vehicle boxes and explicit occlusion flags can
+support diagnostic association and recall work after source footage is paired.
+These are moving-camera action and spatial labels. They are distinct from
+fixed-gate counting truth. Exhaustiveness of the boxes must be established
+before treating unmatched predictions as false positives for AP.
+[PIE annotation format and terms](https://github.com/aras62/PIE/tree/7ffa27bcc9743ae242429bc37bdd886fcdf4ee45/annotations)
+
+```sh
+python guard.py --seconds 40 python -m tools.audit_pie \
+  local/production-corpus/pie/annotations_attributes.zip \
+  --spatial local/production-corpus/pie/annotations.zip
+```

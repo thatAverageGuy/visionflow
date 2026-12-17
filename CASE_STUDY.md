@@ -59,7 +59,7 @@ A second engineering pass extended the recorded workspace with opt-in CPU
 inference runtimes, detector-independent zones, bounded RTSP ingestion and
 an idempotent local event journal. A preserved CPU profile showed inference
 dominated end-to-end time. Switching the complete detector configuration
-to YOLOX Tiny and ONNX Runtime moved one independently annotated Ottawa
+to YOLOX Tiny and ONNX Runtime moved one visually annotated Ottawa
 camera from 0.79 to 4.74 FPS. Both configurations matched its three vehicle
 crossings. A faster NanoDet configuration reached 13.4 FPS on development
 but generated four false positives. Fixed half cadence and the first

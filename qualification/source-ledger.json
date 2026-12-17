@@ -30,7 +30,7 @@
       "source_file": "ottawa.webm",
       "source_sha256": "9fcef2db704442d3de1974c385fda1afce096f2dd93e9201d91dbee51e70d953",
       "rights": "commercial",
-      "annotation_provenance": "human",
+      "annotation_provenance": "visual_agent",
       "admitted": true,
       "conditions": [
         "vehicle",
@@ -41,7 +41,7 @@
       "reviewers": 1,
       "review_fraction": 0,
       "label_count": 3,
-      "review_method": "Raw-frame 0.5 s contact sheet with manually placed gate, before inference",
+      "review_method": "Codex visually inspected raw source frames at 0.5 s spacing and fixed the gate before inference",
       "validation_scope": "exploratory derivative",
       "interval_s": [
         0,

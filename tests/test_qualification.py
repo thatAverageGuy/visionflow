@@ -50,6 +50,11 @@ def test_admission_requires_hashed_labels_to_match_declared_count(tmp_path):
         validate_corpus(corpus,tmp_path)
     row["label_count"]=1
     assert validate_corpus(corpus,tmp_path)["test"]==1
+    row.update(annotation_provenance="visual_agent",validation_scope="exploratory derivative")
+    with pytest.raises(ValueError,match="suitable labels"):
+        validate_corpus(corpus,tmp_path)
+    row["split"]="validation"
+    assert validate_corpus(corpus,tmp_path)["validation"]==1
 
 
 def test_time_based_admission_and_observed_confirmation():

@@ -9,7 +9,7 @@ from .fingerprint import digest
 from .metrics import DIRECTIONS, summarize
 
 SPLITS = {"development", "validation", "test"}
-PROVENANCE = {"human", "dataset", "trajectory", "synthetic", "pseudo"}
+PROVENANCE = {"human", "dataset", "trajectory", "synthetic", "pseudo", "visual_agent"}
 RIGHTS = {"commercial", "research_only", "pending", "excluded"}
 
 
@@ -34,11 +34,13 @@ def validate_corpus(document, root=None):
             raise ValueError(f"invalid rights or annotation provenance: {key}")
         if not all(row[field] for field in ("license", "author", "source_url", "source_file")):
             raise ValueError(f"incomplete media attribution: {key}")
-        if row.get("admitted") and (row["rights"] != "commercial"
-                                    or row["annotation_provenance"] != "human"
-                                    or not row.get("labels_file") or not row.get("labels_sha256")):
-            raise ValueError(f"commercial event scoring requires rights and human labels: {key}")
         if row.get("admitted"):
+            provenance = row["annotation_provenance"]
+            exploratory = (provenance == "visual_agent" and split != "test"
+                           and row.get("validation_scope") == "exploratory derivative")
+            if (row["rights"] != "commercial" or (provenance != "human" and not exploratory)
+                    or not row.get("labels_file") or not row.get("labels_sha256")):
+                raise ValueError(f"event scoring requires rights and suitable labels: {key}")
             count, review, reviewers = row.get("label_count"), row.get("review_fraction",0), row.get("reviewers",1)
             if (type(count) is not int or count < 0 or type(review) not in (int,float)
                     or not 0 <= review <= 1 or type(reviewers) is not int or reviewers < 1):
@@ -150,13 +152,14 @@ def disposition(protocol, corpus, scored_rows, labels, score, split):
         return {"status":"exploratory","reason":"selection split"}
     requirements = protocol["corpus"]
     group_counts = defaultdict(set)
-    for row in corpus["clips"]:
-        if row.get("admitted"):
-            group_counts[row["split"]].add(row["camera_group"])
+    human_rows = [row for row in corpus["clips"]
+                  if row.get("admitted") and row.get("annotation_provenance") == "human"]
+    for row in human_rows:
+        group_counts[row["split"]].add(row["camera_group"])
     test_classes = defaultdict(int)
     for (_,_,_,category),_ in labels:
         test_classes[category]+=1
-    total_labels = sum(row.get("label_count",0) for row in corpus["clips"] if row.get("admitted"))
+    total_labels = sum(row["label_count"] for row in human_rows)
     missing = [name for name,count in requirements["minimum_camera_groups"].items()
                if len(group_counts[name]) < count]
     if (missing or total_labels < requirements["minimum_crossings"]
