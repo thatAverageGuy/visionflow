@@ -176,3 +176,23 @@ stream, cooled to ≤55°C CPU before each level, one repetition:
 Zero drops, three identical crossings per stream. Each level lasted only
 10–15 s, so the 3-stream result is not a sustained rating. At 83°C it would
 likely trip the CPU stop under continuous load. Single repetitions only.
+
+## Headless soak without temperature stops · `d839499`
+
+On 2026-12-17 the owner removed the CPU and GPU temperature limits. The guard
+flag `--no-thermal-stops` logs temperature, CPU throttle count and GPU
+clock-event masks without stopping. Driver Xid, AC loss and time budget still
+stop runs. Six back-to-back repetitions, 600 native 1080p frames per stream,
+Tiny + CUDA graph + NVDEC, no annotated video:
+
+| Streams | Aggregate FPS per repetition | Per stream | Wall | Peak CPU / GPU °C | CPU throttle events | Drops |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 4 | 117.6, 115.9, 119.1, 116.0, 119.6, 117.4 | 31.1–32.9 | 123 s | 93 / 69 | 401 | 0 |
+| 3 | 115.5, 117.3, 114.5, 116.2, 115.4, 114.6 | 41.9–43.6 | 94 s | 93 / 70 | 1291 | 0 |
+
+Throughput stayed flat across repetitions despite package throttling.
+Aggregate output plateaus near 115–120 FPS whether 3 or 4 E-cores are used,
+so the host CPU (thermal and power budget) is the ceiling. The GPU peaked at
+69–70% utilization. Every stream counted the same three crossings. Four
+1080p streams each ran above 30 FPS. This is about two minutes of load, not a
+long-duration soak. Ledgers: soak-x4 `2f2a40e76b6784d9…`, soak-x3 `ef760ff2be3687d0…`.
