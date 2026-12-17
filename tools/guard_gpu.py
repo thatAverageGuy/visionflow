@@ -22,7 +22,7 @@ def utilization(reader, device):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seconds", type=int, choices=range(1, 121), required=True)
+    parser.add_argument("--seconds", type=int, choices=range(1, 901), required=True)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if not args.command:

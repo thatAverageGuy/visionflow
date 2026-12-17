@@ -128,7 +128,8 @@ def execute(request):
         result = process(video, config, cache=cache, weights=weights if detector is None else None,
                          box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,
                          frame_sink=encoder, sink=sink, timing_sink=timings,
-                         progress=progress, max_pixels=4096*2160)
+                         progress=progress, max_pixels=4096*2160,
+                         decoder=request.get("decoder", "opencv"))
         processing_complete = monotonic()
         write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
                                          events=result["events_count"]))

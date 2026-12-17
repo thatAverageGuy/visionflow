@@ -32,7 +32,7 @@ def run_case(case, directory, repeat):
         "inputs": {"video": digest(source), "weights": digest(weights) if weights else None,
                    "cache": digest(cache) if cache else None},
         "max_frames": case.get("max_frames", 120), "config": case["config"],
-        "benchmark_backend": case.get("backend"),
+        "benchmark_backend": case.get("backend"), "decoder": case.get("decoder", "opencv"),
     }
     path = output / "request.json"
     path.write_text(encode(spec))

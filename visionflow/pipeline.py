@@ -21,7 +21,7 @@ from .replay_cache import open_cache, read_boxes
 from .scheduling import BudgetScheduler
 from .tracking import Centroids
 from .vehicle_tracking import group_enclosed_vehicles
-from .video import Motion, frames
+from .video import Motion, open_frames
 from .zones import Zone, ZoneAnalytics
 
 
@@ -125,7 +125,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             progress: Callable[[int, float, int], None] | None = None,
             collect: bool = True, box_detector: BoxDetector | None = None,
             max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
-            detail_sink: TextIO | None = None, zone_sink: TextIO | None = None):
+            detail_sink: TextIO | None = None, zone_sink: TextIO | None = None,
+            decoder: str = "opencv"):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -151,7 +152,7 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             if zone.initially_empty:
                 regions.reconcile(zone.name, set(), 0)
     occupancy = Occupancy(config.initial_occupancy, {g.name: g.entry for g in config.gates})
-    source = iter(frames(video))
+    source = iter(open_frames(video, decoder))
     writer = None
     records, timings = [], []
     previous = None
