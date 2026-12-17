@@ -18,7 +18,10 @@ class YoloX:
             raise ValueError("YOLOX input must be a positive multiple of 32")
         self.input_size = input_size
         self.last_stage_ns: dict[str, int] = {}
-        self.forward = cuda_forward(weights) if runtime == "ort-cuda" else cpu_forward(weights, runtime)
+        if runtime in ("ort-cuda", "ort-cuda-graph"):
+            self.forward = cuda_forward(weights, graph=runtime == "ort-cuda-graph")
+        else:
+            self.forward = cpu_forward(weights, runtime)
         self.threshold = threshold
         self.grid = np.concatenate([np.indices((input_size//n, input_size//n))[::-1].reshape(2, -1).T
                                     for n in (8, 16, 32)])

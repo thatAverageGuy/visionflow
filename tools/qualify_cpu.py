@@ -61,7 +61,7 @@ def main():
     if not cases or repetitions < 1:
         parser.error("matrix must contain cases and positive repetitions")
     args.output.mkdir(parents=True)
-    cuda = any((case.get("backend") or {}).get("runtime") == "ort-cuda" for case in cases)
+    cuda = any(str((case.get("backend") or {}).get("runtime", "")).startswith("ort-cuda") for case in cases)
     environment = {
         "schema": "visionflow.cuda-benchmark/v1" if cuda else "visionflow.cpu-benchmark/v1",
         "platform": platform.platform(), "python": platform.python_version(),
