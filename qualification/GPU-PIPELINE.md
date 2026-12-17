@@ -221,3 +221,24 @@ E-core each: repetition aggregates 93.4 (first, cold), 145.2, 148.7 and
 152.1 FPS, about 42 FPS per stream. Zero drops, identical crossings.
 CPU peaked at 92°C, GPU at 69°C and 78% utilization. That is up from
 ~117 FPS without GPU scaling.
+
+## FP16 ONNX Runtime · 2026-12-18 (negative result)
+
+Both YOLOX models were converted with onnxconverter-common 1.16.0
+(`keep_io_types`, onnx 1.23.2): `yolox-tiny-fp16.onnx` SHA-256 `1ea3f05eb82006e2…`,
+`yolox-fp32-fp16.onnx` `602291ad634763d7…`. Headless, NVDEC with GPU scaling,
+CUDA graph, 600 native Ottawa frames, three repetitions
+(`local/phase2/gpu-pilot/fp16-matrix.json`, ledger `ec86dd732d0d99b4…`).
+
+| Model | Precision | Core FPS | Detector p50 |
+| --- | --- | ---: | ---: |
+| Tiny 416 | FP32 | 112.1–113.3 | 5.69–5.75 ms |
+| Tiny 416 | FP16 | 79.0–81.9 | 8.21–8.41 ms |
+| Original 640 | FP32 | 46.0–48.5 | 17.16–18.35 ms |
+| Original 640 | FP16 | 38.7–39.8 | 20.95–21.65 ms |
+
+Crossing frames, tracks and directions were identical, and the largest
+confidence difference was 0.0005. FP16 under the ORT CUDA EP is 25–30% slower
+here, most likely due to cast nodes and FP16 kernels that cuDNN's heuristic
+search does not favour. FP16 stays off. TensorRT FP16 remains the expected speed-up;
+its libraries could not be downloaded over the current link.
