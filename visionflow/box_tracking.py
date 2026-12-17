@@ -28,6 +28,13 @@ class BoxTracker:
         self.identifiers: dict[tuple[int, int], tuple[int, int]] = {}
 
     def update(self, frame: int, boxes: tuple[Box, ...]) -> tuple[Observation, ...]:
+        return tuple(Observation(identifier, ((x1+x2)/2, (y1+y2)/2), score, category)
+                     for identifier, (x1, y1, x2, y2), score, category
+                     in self.update_boxes(frame, boxes))
+
+    def update_boxes(self, frame: int, boxes: tuple[Box, ...]
+                     ) -> tuple[tuple[int, tuple[float, float, float, float], float, int], ...]:
+        """Track boxes and return (stream-local id, xyxy, score, category) rows."""
         if frame <= self.last:
             return ()
         if frame-self.last > 1:
@@ -75,6 +82,6 @@ class BoxTracker:
                     else:
                         identifier = saved[0]
                     self.identifiers[key] = identifier, frame
-                    results.append(Observation(identifier, (float((x1+x2)/2), float((y1+y2)/2)),
-                                               float(score), category))
+                    results.append((identifier, (float(x1), float(y1), float(x2), float(y2)),
+                                    float(score), category))
         return tuple(results)
