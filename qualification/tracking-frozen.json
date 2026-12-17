@@ -127,6 +127,12 @@
    "sha256": "34c24e98b6b70c8b62480f846fd0d581aa2fd1535bc0276aecf1f10430b731d1",
    "onnx_sha256_prefix": "abaa74e259d8ebf5",
    "licence": "MIT distribution; trained on research-only MSMT17, DukeMTMC-reID, CUHK03; owner accepted for showcase use 2026-12-18"
-  }
+  },
+  "set05_result": "inconclusive: window had 4 pedestrian tracks, 1 vehicle and 1 bracketed occlusion span; all three configs identical (ped HOTA 0.372)",
+  "next_fresh_windows": [
+   "set06/video_0008 @11700",
+   "set06/video_0002 @7590"
+  ],
+  "next_fresh_windows_rule": "unused set06 videos, 30 s window with most fully-occluded-then-visible pedestrian spans, from annotations only; same frozen configs"
  }
 }
