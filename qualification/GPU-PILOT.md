@@ -2,7 +2,7 @@
 
 The owner authorized work with the recurring software thermal slowdown flag
 and implausible instantaneous power reading treated as telemetry anomalies.
-The experiment logs both raw signals. The watchdog stops on a 70°C GPU
+The experiment logs both raw signals. The watchdog stops on an 86°C GPU (owner-set limit, raised from 70°C on 2026-12-17)
 reading, 85°C CPU package temperature, a new CPU throttle event, AC loss,
 hardware slowdown, hardware thermal or power brake, a driver Xid, loss of
 telemetry, or an expired run budget. It contains and reaps child processes.

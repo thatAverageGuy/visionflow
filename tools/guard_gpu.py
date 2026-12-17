@@ -69,7 +69,7 @@ def main():
                                   power_mw_raw=nv.nvmlDeviceGetPowerUsage(gpu),
                                   compute_pids=[p.pid for p in nv.nvmlDeviceGetComputeRunningProcesses(gpu)])),
                   flush=True)
-            if temperature >= 70 or reasons & (8 | 64 | 128):
+            if temperature >= 86 or reasons & (8 | 64 | 128):
                 raise SystemExit("GPU temperature or hardware event stopped the run")
             faults = subprocess.run([*journal, "--after-cursor", cursor, "-g", "NVRM: Xid|fallen off the bus"],
                                     capture_output=True, text=True, check=False)
