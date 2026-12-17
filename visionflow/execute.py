@@ -123,7 +123,8 @@ def execute(request):
         (directory / "zone_events.jsonl").open("x") as zones,
         (directory / "events.jsonl").open("x") as sink,
         (directory / "profile.jsonl").open("x") as timings,
-        H264Encoder(directory / "annotated.mp4", config.fps) as encoder,
+        H264Encoder(directory / "annotated.mp4", config.fps,
+                    request.get("encoder", "libx264")) as encoder,
     ):
         result = process(video, config, cache=cache, weights=weights if detector is None else None,
                          box_detector=detector, collect=False, detail_sink=detail, zone_sink=zones,

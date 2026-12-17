@@ -42,3 +42,10 @@ def test_early_close_reaps_decoder(clip):
     source = ffmpeg_frames(clip, "ffmpeg-cpu")
     next(source)
     source.close()
+
+
+def test_unknown_encoder_is_rejected(tmp_path):
+    from visionflow.encoder import H264Encoder
+
+    with pytest.raises(ValueError):
+        H264Encoder(tmp_path / "out.mp4", 25, "vp9")
