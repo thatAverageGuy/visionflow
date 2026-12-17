@@ -33,3 +33,22 @@ The frozen entrance requirements remain 400 reviewed events overall,
 120 test events, at least 40 test events per primary class, six distinct
 test camera groups and the second-review requirement. The sources here
 provide a starting packet for human review. No review has been recorded.
+
+## Prepared packet · 2026-12-18
+
+`tools/review_packet.py` cut source-only windows into
+`local/phase2/review-packet` (manifest SHA-256 `60aafc7dd4b131df…`). Each
+window has the gates drawn and the source time burned in, and no model output.
+There are two Ottawa windows (0–10 s, 10–20 s, plus a 0.02 s tail file that
+can be skipped) and six Tokyo windows (0–58.5 s in 10 s steps). The manifest
+records each file's hash, its source hash, the gate endpoints, the classes and
+the positive-side rule.
+
+Tokyo gates `scramble-center` and `scramble-north` were drawn during
+development, after inference had already run on the clip. Treat Tokyo as
+development material. The camera also moves slightly, so reviewers should
+record exclusion intervals.
+
+**This is the one remaining human step.** Two people review independently
+using copies of [review-template.csv](review-template.csv). Neither sees the
+other's rows or any model output. No review has been recorded.
