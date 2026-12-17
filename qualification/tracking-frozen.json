@@ -1,0 +1,13 @@
+{
+ "frozen_at": "2026-12-18T00:05+05:30",
+ "frozen_before_validation": true,
+ "selection": "best mean development HOTA over set01/video_0002@11406 and set02/video_0002@3362, pedestrian and vehicle",
+ "development_mean_hota": {"original-bytetrack": 0.238, "original-sort": 0.237, "original-tiled-bytetrack": 0.213, "tiny-bytetrack": 0.207},
+ "primary": {"weights": "yolox-fp32.onnx", "input_size": 640, "threshold": 0.1, "tracker": "bytetrack", "lost_buffer": 30, "tiles": false, "runtime": "ort-cuda-graph"},
+ "declared_secondary": [
+  {"name": "tiny", "weights": "yolox-tiny.onnx", "input_size": 416, "tracker": "bytetrack", "lost_buffer": 30, "reason": "deployment speed point"},
+  {"name": "tiled", "weights": "yolox-fp32.onnx", "input_size": 640, "tracker": "bytetrack", "lost_buffer": 30, "tiles": true, "reason": "recall-first mode for occlusion"}
+ ],
+ "validation": ["set06/video_0004@9326", "set06/video_0009@10931"],
+ "test_split_set03": "never opened"
+}
