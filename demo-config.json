@@ -1,0 +1,7 @@
+{
+  "camera": "demo",
+  "method": "motion",
+  "fps": 20,
+  "expected_frames": 33,
+  "gates": [{"name": "gate", "start": [80, 10], "end": [80, 90]}]
+}

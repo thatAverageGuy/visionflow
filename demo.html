@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VisionFlow</title>
+<style>
+body{font:16px system-ui;background:#111923;color:#eff4fa;max-width:840px;margin:3rem auto;padding:0 1rem}
+video{display:block;width:100%;background:#080d14;border-radius:12px}
+a{color:#a7d8ff} button{padding:.5rem 1rem} li{margin:.4rem 0}
+</style>
+<h1>VisionFlow</h1>
+<video controls preload="metadata" src="/video"></video>
+<p><button id="connect">Resume events</button> <a href="/events">Download JSONL</a></p>
+<p id="status" role="status"></p>
+<ol id="events"></ol>
+<script>
+let after=-1, socket;
+const status=document.querySelector("#status"), events=document.querySelector("#events");
+function connect(){
+  if(socket && socket.readyState<WebSocket.CLOSING) return;
+  const url=new URL("/stream",location.href); url.protocol=location.protocol==="https:"?"wss:":"ws:";
+  url.searchParams.set("after",after);
+  socket=new WebSocket(url);
+  socket.onopen=()=>status.textContent="Receiving events";
+  socket.onmessage=e=>{
+    const row=JSON.parse(e.data);
+    if(row.done){status.textContent="Replay complete";return;}
+    if(row.sequence<=after)return;
+    after=row.sequence;
+    const item=document.createElement("li"), event=row.event;
+    item.textContent=`${event.time.toFixed(2)} s · ${event.line} · ${event.direction.replaceAll("_"," ")}`;
+    events.prepend(item);
+    if(events.children.length>250)events.lastElementChild.remove();
+  };
+  socket.onclose=()=>{if(status.textContent!=="Replay complete")status.textContent="Disconnected";};
+}
+document.querySelector("#connect").onclick=connect;
+connect();
+</script>
+</html>

@@ -27,3 +27,61 @@ taskset -c 8 .venv/bin/python cli.py local/synthetic-v1/opposite.avi --camera de
 Pass `--mot-detections path/to/det.txt` to replay cached MOT-format detections.
 The parser accepts normalized scores in [0, 1] and converts the one-based
 frame and pixel coordinates to the native zero-based convention.
+
+## Full recorded-video workflow
+
+Python 3.13, FFmpeg, and a local CPU environment. The CPU guard is for the
+development laptop. Set a suitable host guard before sustained inference
+elsewhere. The first comparison uses one detection cache per clip for both
+box trackers. See [DATA.md](DATA.md) for data rights and split.
+
+```sh
+uv venv .venv
+uv pip sync requirements.txt
+.venv/bin/python -m pytest -q
+taskset -c 8 sh fetch_assets.sh
+for clip in delivery people street; do
+    .venv/bin/python guard.py --seconds 120 .venv/bin/python generate_cache.py \
+        "local/assets/$clip.avi" local/assets/yolox-int8.onnx "local/assets/$clip.json" \
+        > "local/assets/$clip-guard.jsonl"
+done
+.venv/bin/python guard.py .venv/bin/python score_real.py local/assets local/dev.json --split development
+.venv/bin/python guard.py .venv/bin/python score_real.py local/assets local/holdout.json --split holdout
+```
+
+`analyze.py` validates a JSON configuration and accepts a recorded file with
+`motion`, `sort`, or `bytetrack`. The latter two require `--weights` for
+live CPU inference or `--cache` for exact replay. The cache is tied to the
+source video's SHA-256 and per-frame timestamps. The JSONL event contains
+a COCO class ID when using the detector. A motion event uses category `-1`.
+An initial occupancy and an entry direction for every gate enable a relative
+estimate. Timestamp discontinuities and negative balances invalidate it.
+
+## Local demo
+
+```sh
+.venv/bin/python evaluate.py local/demo-fixtures
+.venv/bin/python analyze.py local/demo-fixtures/opposite.avi demo-config.json local/demo-export
+mkdir -p local/demo
+cp local/demo-export/events.jsonl local/demo/
+ffmpeg -v error -threads 1 -i local/demo-export/annotated.mp4 -c:v libx264 \
+    -threads 1 -pix_fmt yuv420p -movflags +faststart local/demo/annotated.mp4
+.venv/bin/python -m uvicorn server:app --host 127.0.0.1 --ws-max-size 4096 --ws-max-queue 4
+```
+
+Open http://127.0.0.1:8000. The demo plays a prerecorded annotated artifact.
+The WebSocket independently replays event records and resumes after the last
+acknowledged sequence via `/stream?after=N`. Each connection keeps at most
+one outbound record in flight. Canceling a connection stops its sender; the
+UI retains at most 250 rows. The run files should remain immutable while served.
+
+```sh
+docker build -t visionflow-local .
+docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/local/demo:/data:ro" visionflow-local
+```
+
+The [private case study](CASE_STUDY.md) records held-out results and the
+accuracy gate. Optional configuration controls `confirm_crossing` and
+`suppress_cross_class_vehicles` default to their frozen settings. Evaluate
+the post-holdout ablations with `score_real.py --variant dwell`, `vehicle-nms`,
+or `combined` and the normal positional arguments.

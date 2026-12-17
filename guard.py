@@ -1,5 +1,6 @@
 """A bounded CPU-only run guard for the development host."""
 import json
+import argparse
 import os
 from pathlib import Path
 import signal
@@ -16,7 +17,7 @@ def cpu_ticks():
     return [int(value) for value in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
 
 
-def main(command):
+def main(command, seconds):
     thermal = next(path.with_name("temp")
                    for path in Path("/sys/class/thermal").glob("thermal_zone*/type")
                    if read(path) == "x86_pkg_temp")
@@ -46,7 +47,7 @@ def main(command):
     if busy > 0.18:
         raise SystemExit("host busy before benchmark")
     sample(65000)
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + seconds
     process = subprocess.Popen(["taskset", "-c", "8", *command], start_new_session=True)
     try:
         while process.poll() is None:
@@ -63,4 +64,10 @@ def main(command):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seconds", type=int, choices=range(1, 121), default=15, metavar="1-120")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if not args.command:
+        parser.error("missing command")
+    sys.exit(main(args.command, args.seconds))

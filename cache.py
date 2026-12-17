@@ -14,6 +14,7 @@ class Box:
     width: float
     height: float
     score: float
+    category: int = -1
 
     def centroid(self) -> Detection:
         return Detection((self.x + self.width / 2, self.y + self.height / 2), self.score)

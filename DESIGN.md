@@ -81,3 +81,22 @@ before interpreting aggregate accuracy.
 Compared the public [SORT implementation](https://github.com/abewley/sort) and
 [ByteTrack implementation](https://github.com/FoundationVision/ByteTrack).
 No third-party tracker code or dataset archive was imported.
+
+## Scored boxes and delivery
+
+The recorded-video pipeline supports live OpenCV DNN inference or a local
+cache validated against source bytes and frame timestamps. Following
+class-aware suppression, per-class SORT and ByteTrack adapters use the same
+detections and birth threshold (0.35). ByteTrack can associate lower scores
+from the detector's 0.10 floor. Frame rate determines how long lost tracks
+are retained. The observed box center drives geometry. The raw detector
+scores are uncalibrated and can fluctuate across COCO classes, fragmenting
+tracks or duplicating neighboring boxes. MOG2 remains class-agnostic.
+
+For streams with explicit initial occupancy, simultaneous events are netted
+as a group. Negative balances and timestamp discontinuities invalidate the
+estimate. Occupancy is a relative estimate that assumes complete gate
+coverage; missed detections, uncertain identity, and unavailable duration
+information can still distort it. Local per-run sequence numbers scope
+WebSocket replay to immutable output. The UI attaches no fixture media or
+raw customer data to any outside service.
