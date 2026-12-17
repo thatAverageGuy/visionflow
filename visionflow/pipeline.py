@@ -82,8 +82,8 @@ class Config(BaseModel):
             raise ValueError("box sampling interval must be at most 0.5 seconds")
         if self.detector_budget_hz is not None and (self.method == "motion" or self.detect_every != 1):
             raise ValueError("adaptive admission requires box tracking without fixed stride")
-        if self.adaptive_measurement_clock and self.detector_budget_hz is None:
-            raise ValueError("measurement clock requires adaptive admission")
+        if self.adaptive_measurement_clock and self.detector_budget_hz is None and self.detect_every == 1:
+            raise ValueError("measurement clock requires adaptive admission or a fixed stride")
         if self.group_enclosed_vehicles and self.suppress_cross_class_vehicles:
             raise ValueError("choose one vehicle suppression policy")
         return self
