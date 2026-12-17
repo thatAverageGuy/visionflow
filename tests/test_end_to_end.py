@@ -187,3 +187,13 @@ def test_crossing_time_uses_source_interval_and_keeps_confirmation_time():
     event, = counter.update(2, 1.45, (Observation(1, (4, 5)),))
     assert event.time == 1.45
     assert event.crossing_time == pytest.approx(1+0.4*2/3)
+
+
+@pytest.mark.parametrize("method", ["sort", "bytetrack"])
+def test_box_ids_are_deterministic_between_independent_runs(method):
+    def run():
+        tracker = BoxTracker(method, 5)
+        return [tracker.update(frame, (Box(frame, 10, 20, 30, .9, 2),))
+                for frame in range(6)]
+    first = run()
+    assert first[-1] and first == run()

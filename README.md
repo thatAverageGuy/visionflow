@@ -85,3 +85,8 @@ accuracy gate. Optional configuration controls `confirm_crossing` and
 `suppress_cross_class_vehicles` default to their frozen settings. Evaluate
 the post-holdout ablations with `score_real.py --variant dwell`, `vehicle-nms`,
 or `combined` and the normal positional arguments.
+
+The [vehicle-quality study](VEHICLE_QUALITY.md) describes the opt-in
+`group_enclosed_vehicles` policy, estimated `crossing_time`, and fresh
+camera comparison. Existing confirmation timestamps remain available as
+`time` and `frame`.

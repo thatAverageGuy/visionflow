@@ -29,3 +29,9 @@ and measured resource needs. An integration pilot would depend on meeting a
 client-owned accuracy threshold on a fresh, camera-separated dataset.
 Live feeds, multi-camera identity, and customer data processing need
 separate scope and authorization.
+
+A subsequent vehicle-only study on two new cameras passed the exploratory
+screen. Grouping car, bus and truck association eliminated three duplicate
+events while preserving all three true events. See [vehicle quality](VEHICLE_QUALITY.md).
+The original held-out baseline and limited sample size continue to inform
+the scope of any pilot.

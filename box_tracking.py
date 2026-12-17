@@ -16,7 +16,8 @@ class BoxTracker:
     def reset(self):
         self.trackers = {}
         self.last = -1
-        self.generation = 0
+        self.next_id = 0
+        self.identifiers: dict[tuple[int, int], tuple[int, int]] = {}
 
     def update(self, frame: int, boxes: tuple[Box, ...]) -> tuple[Observation, ...]:
         if frame <= self.last:
@@ -25,12 +26,15 @@ class BoxTracker:
             gap = frame-self.last-1
             if gap > self.fps:
                 self.trackers.clear()
-                self.generation += 1
+                self.identifiers.clear()
             else:
                 for tracker in self.trackers.values():
                     for _ in range(gap):
                         tracker.update(sv.Detections.empty())
         self.last = frame
+        # Keep mappings through the upstream one-second lost-track buffer.
+        self.identifiers = {key: entry for key, entry in self.identifiers.items()
+                            if frame-entry[1] <= self.fps+1}
         results = []
         for category in sorted(self.trackers.keys() | {box.category for box in boxes}):
             if category not in self.trackers:
@@ -50,9 +54,16 @@ class BoxTracker:
             for (x1, y1, x2, y2), score, track in zip(
                   tracked.xyxy, tracked.confidence, tracked.tracker_id, strict=True):
                 if track is not None and track >= 0:
-                    # Reserve 8 bits for the class, and never reuse IDs even when
-                    # upstream counters restart after a long discontinuity.
-                    identifier = (self.generation << 48) | (int(track) << 8) | (category+1)
+                    # Third-party IDs can include a process-global offset.
+                    # Assign stream-local IDs on first confirmed observation.
+                    key = category, int(track)
+                    saved = self.identifiers.get(key)
+                    if saved is None:
+                        identifier = self.next_id
+                        self.next_id += 1
+                    else:
+                        identifier = saved[0]
+                    self.identifiers[key] = identifier, frame
                     results.append(Observation(identifier, (float((x1+x2)/2), float((y1+y2)/2)),
                                                float(score), category))
         return tuple(results)

@@ -40,3 +40,51 @@ the unbrightened clip.
 Both clips were resized to 480×270 and sampled at 5 FPS without audio.
 The local source and model hashes are recorded in `vehicle-assets.sha256`.
 There are no identity labels in the excerpts and no IDF1/HOTA claim.
+
+## Reproduce
+
+Run from the VisionFlow repository with the pinned Python environment and
+the existing model from the primary README. Use a fresh output directory
+when retaining prior evidence.
+
+```sh
+mkdir -p local/quality-assets
+curl -fL 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Cars_Passing_by_at_Night.webm' -o local/quality-assets/night.webm
+curl -fL 'https://upload.wikimedia.org/wikipedia/commons/e/e3/Traffic_on_a_cobbled_street_-_soundscape.webm' -o local/quality-assets/cobble.webm
+sha256sum -c vehicle-assets.sha256
+for clip in night cobble; do
+  taskset -c 8 ffmpeg -n -v error -threads 1 -filter_threads 1 \
+    -i "local/quality-assets/$clip.webm" -an -vf 'fps=5,scale=480:-2' \
+    -t 12 -threads 1 -c:v mjpeg "local/quality-assets/$clip-prepared.avi"
+done
+taskset -c 8 ffmpeg -n -v error -threads 1 -i local/quality-assets/night-prepared.avi \
+  -an -frames:v 28 -c:v copy local/quality-assets/night.avi
+cp -n local/quality-assets/cobble-prepared.avi local/quality-assets/cobble.avi
+for clip in night cobble; do
+  .venv/bin/python guard.py --seconds 120 .venv/bin/python generate_cache.py \
+    "local/quality-assets/$clip.avi" local/assets/yolox-int8.onnx \
+    "local/quality-assets/$clip.json"
+done
+for timing in confirmation interpolated; do
+  for variant in frozen grouped; do
+    taskset -c 8 .venv/bin/python score_real.py local/quality-assets \
+      "local/new-$timing-$variant.json" --manifest vehicle_manifest.json \
+      --split holdout --variant "$variant" --timing "$timing"
+  done
+done
+```
+
+## Result
+
+On the two new cameras, class-separated SORT and ByteTrack each produced
+three correct and three duplicate crossings (F1 0.667). Grouped SORT and
+grouped ByteTrack each produced three correct crossings without duplicates
+(F1 1.00, directional MAE 0). All duplicate events were overlapping
+car/bus/truck hypotheses on the daylight camera. Scoring with interpolated
+times instead of confirmation times made no match change. These 88 frames
+and three events pass the exploratory thresholds. The original street
+development clip still contains a timing error.
+
+The final CLI export reproduced every grouped SORT event field from scoring
+after switching third-party tracker IDs to stream-local IDs. A regression
+test covers two independent runs in the same process.
