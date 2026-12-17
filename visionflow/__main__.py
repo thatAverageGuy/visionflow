@@ -2,12 +2,15 @@
 import argparse
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import uvicorn
 
 from . import __version__
 from .api import Settings, create_app
 from .cache_cli import generate
+from .execute import execute
 from .fingerprint import digest
 from .metrics import assess
 from .pipeline import Config
@@ -18,6 +21,12 @@ def main():
     parser = argparse.ArgumentParser(prog="visionflow", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     tasks = parser.add_subparsers(dest="command", required=True)
+    analyze = tasks.add_parser("analyze", help="run one analysis and export its artifacts")
+    for arg in ("video", "config", "output"):
+        analyze.add_argument(arg, type=Path)
+    source = analyze.add_mutually_exclusive_group()
+    source.add_argument("--cache", type=Path)
+    source.add_argument("--weights", type=Path)
     cache = tasks.add_parser("cache", help="generate a source-bound detection cache")
     for arg in ("video", "weights", "output"):
         cache.add_argument(arg, type=Path)
@@ -40,6 +49,23 @@ def main():
     serve.add_argument("--max-frames", type=int, default=216_000)
     serve.add_argument("--timeout", type=int, default=3600, help="seconds per job")
     args = parser.parse_args()
+    if args.command == "analyze":
+        if args.output.exists():
+            parser.error("analysis destination already exists")
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        config = Config.model_validate_json(args.config.read_text())
+        data = config.model_dump(mode="json")
+        data["classes"] = sorted(config.classes)
+        inputs = {"video": args.video, "cache": args.cache, "weights": args.weights}
+        hashes = {kind: digest(path) if path is not None else None for kind, path in inputs.items()}
+        with TemporaryDirectory(prefix="visionflow-", dir=args.output.parent) as directory:
+            stage = Path(directory) / "result"
+            stage.mkdir()
+            execute({"job_id": uuid4().hex, "output": str(stage), "config": data,
+                     "max_frames": 216_000, "inputs": hashes, **inputs})
+            stage.rename(args.output)
+        print(args.output / "manifest.json")
+        return
     if args.command == "cache":
         print(f"Cached {generate(args.video, args.weights, args.output)} frames")
         return

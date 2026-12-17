@@ -35,6 +35,7 @@ available directly from a recording.
 ```sh
 .venv/bin/visionflow schema
 .venv/bin/visionflow cache recording.mp4 model.onnx detections.jsonl
+.venv/bin/visionflow analyze recording.mp4 camera.json local/headless-run --cache detections.jsonl
 .venv/bin/visionflow assess independent-labels.jsonl events.jsonl --tolerance 0.6
 ```
 

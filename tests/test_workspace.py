@@ -239,3 +239,18 @@ def test_run_refuses_modified_asset(tmp_path, source):
     with pytest.raises(ValueError, match="fingerprint changed"):
         execute(request)
     assert not list(out.iterdir())
+
+
+def test_packaged_headless_pipeline(tmp_path, source, monkeypatch):
+    from visionflow.__main__ import main
+    import sys
+    config=tmp_path/"config.json"
+    config.write_text(json.dumps(SAMPLE))
+    output=tmp_path/"headless"
+    monkeypatch.setattr(sys,"argv",["visionflow","analyze",str(source),str(config),str(output)])
+    main()
+    result=json.loads((output/"manifest.json").read_text())
+    assert result["inputs"]["video"]==digest(source)
+    assert result["summary"]["events_count"]==2
+    with pytest.raises(SystemExit):
+        main()
