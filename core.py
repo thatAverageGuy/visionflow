@@ -43,6 +43,7 @@ class Event:
     time: float
     confidence: float
     category: int = -1
+    crossing_time: float | None = None
 
 
 class Counter:
@@ -59,7 +60,7 @@ class Counter:
         self.epoch += 1
         self.last_frame = -1
         self.last_time = -1.0
-        self.pending: dict[tuple[int, str], tuple[int, int, int, float]] = {}
+        self.pending: dict[tuple[int, str], tuple[int, int, int, float, float]] = {}
         self.history: dict[tuple[int, str], tuple[int, float, float, float]] = {}
 
     def update(self, frame: int, time: float, observations: tuple[Observation, ...]) -> list[Event]:
@@ -90,24 +91,26 @@ class Counter:
                 proposal = self.pending.get(key)
                 if proposal is not None and proposal[0] == side:
                     streak = proposal[1]+1
+                    crossing_time = proposal[4]
                 else:
                     if previous is None or previous[0] == side:
                         self.history[key] = side, distance, along, time
                         self.pending.pop(key, None)
                         continue
-                    _, old_distance, old_along, _ = previous
+                    _, old_distance, old_along, old_time = previous
                     fraction = old_distance / (old_distance - distance)
                     if not 0 <= old_along + fraction * (along - old_along) <= 1:
                         self.history[key] = side, distance, along, time
                         self.pending.pop(key, None)
                         continue
                     streak = 1
+                    crossing_time = old_time + fraction * (time-old_time)
                 if streak < self.confirm_crossing:
-                    self.pending[key] = side, streak, frame, time
+                    self.pending[key] = side, streak, frame, time, crossing_time
                     continue
                 self.history[key] = side, distance, along, time
                 self.pending.pop(key, None)
                 direction = "negative_to_positive" if side == 1 else "positive_to_negative"
                 events.append(Event(self.camera, self.epoch, obs.track, line.name,
-                                    direction, frame, time, obs.confidence, obs.category))
+                                    direction, frame, time, obs.confidence, obs.category, crossing_time))
         return events

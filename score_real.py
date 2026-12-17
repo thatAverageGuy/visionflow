@@ -52,12 +52,16 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--split", choices=["development", "holdout"], required=True)
-    parser.add_argument("--variant", choices=["frozen", "dwell", "vehicle-nms", "combined"],
+    parser.add_argument("--manifest", type=Path, default=Path(__file__).with_name("real_manifest.json"))
+    parser.add_argument("--variant", choices=["frozen", "dwell", "vehicle-nms", "combined", "grouped"],
                         default="frozen")
+    parser.add_argument("--timing", choices=["confirmation", "interpolated"], default="confirmation")
     args = parser.parse_args()
-    manifest_path = Path(__file__).with_name("real_manifest.json")
+    manifest_path = args.manifest
     spec = json.loads(manifest_path.read_text())
     fps = spec["fps"]
+    grouped = args.variant == "grouped"
+    event_time = "crossing_time" if args.timing == "interpolated" else "time"
     runs = {}
     for name, clip in spec["clips"].items():
         if clip["split"] != args.split:
@@ -69,14 +73,16 @@ def main():
             x1, y1, x2, y2 = clip["line"]
             config = Config(camera=name, gates=[dict(name="gate", start=(x1, y1), end=(x2, y2))],
                             method=method, fps=fps, classes=clip["classes"],
-                            expected_frames=spec["expected_frames"],
+                            group_enclosed_vehicles=grouped and method != "motion",
+                            expected_frames=clip.get("expected_frames", spec["expected_frames"]),
                             confirm_crossing=2 if args.variant in {"dwell", "combined"} else 1,
                             suppress_cross_class_vehicles=args.variant in {"vehicle-nms", "combined"})
             result = process(video, config, cache=cache if method != "motion" else None)
             result["counts"] = {
                 direction: match(
                     [frame/fps for frame, d, _ in clip["events"] if direction == d],
-                    [row["time"] for row in result["events"] if row["direction"] == direction],
+                    [row[event_time]
+                     for row in result["events"] if row["direction"] == direction],
                     spec["tolerance_seconds"]+1e-9)
                 for direction in DIRECTIONS}
             runs[name][method] = result
@@ -89,7 +95,7 @@ def main():
                               directional=directions, clip_bootstrap_f1_95=bootstrap(by_clip))
     with manifest_path.open("rb") as source:
         manifest_hash = file_digest(source, "sha256").hexdigest()
-    args.output.write_text(json.dumps(dict(manifest_sha256=manifest_hash, variant=args.variant, runs=runs, totals=totals,
+    args.output.write_text(json.dumps(dict(manifest_sha256=manifest_hash, variant=args.variant, timing=args.timing, runs=runs, totals=totals,
                                            peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                                            affinity=sorted(os.sched_getaffinity(0))), indent=2)+"\n")
 

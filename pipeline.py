@@ -14,6 +14,7 @@ from core import Counter, Event, Line
 from detection import CLASSES, YoloX
 from generate_cache import digest
 from tracking import Centroids
+from vehicle_tracking import group_enclosed_vehicles
 from video import Motion, frames
 
 
@@ -38,6 +39,7 @@ class Config(BaseModel):
     classes: set[int] = Field(default_factory=lambda: set(CLASSES))
     confirm_crossing: int = Field(default=1, ge=1, le=5)
     suppress_cross_class_vehicles: bool = False
+    group_enclosed_vehicles: bool = False
     expected_frames: int | None = Field(default=None, gt=0)
     initial_occupancy: int | None = Field(default=None, ge=0)
 
@@ -51,6 +53,8 @@ class Config(BaseModel):
             raise ValueError("occupancy requires every gate's entry direction")
         if not self.classes or self.classes - CLASSES.keys():
             raise ValueError("invalid COCO class selection")
+        if self.group_enclosed_vehicles and self.suppress_cross_class_vehicles:
+            raise ValueError("choose one vehicle suppression policy")
         return self
 
 
@@ -131,7 +135,9 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
                 detections = detector.detect(image)
             if config.method != "motion":
                 detections = tuple(box for box in detections if box.category in config.classes)
-                if config.suppress_cross_class_vehicles:
+                if config.group_enclosed_vehicles:
+                    detections = group_enclosed_vehicles(detections)
+                elif config.suppress_cross_class_vehicles:
                     detections = suppress_duplicates(detections)
             detected = perf_counter_ns()
             observations = tracker.update(index, detections)

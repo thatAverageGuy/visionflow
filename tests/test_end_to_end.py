@@ -160,3 +160,30 @@ def test_confirmation_outlives_old_side_after_valid_intersection():
     assert not counter.update(2, .4, (Observation(1, (5, 5)),))
     event, = counter.update(3, .6, (Observation(1, (6, 5)),))
     assert event.frame == 3
+
+
+def test_vehicle_id_survives_label_flip_and_other_classes_are_preserved():
+    from vehicle_tracking import ENCLOSED_VEHICLE, group_enclosed_vehicles
+
+    tracker = BoxTracker("sort", 5)
+    for frame, category in enumerate((2, 7, 5, 2)):
+        b = Box(10+frame, 20, 30, 40, .9, category)
+        duplicate = Box(b.x, b.y, b.width, b.height, .7, 7)
+        bike = Box(b.x, b.y, b.width, b.height, .8, 1)
+        boxes = group_enclosed_vehicles((duplicate, b, bike))
+        assert [(box.category, box.score) for box in boxes] == [(1, .8), (ENCLOSED_VEHICLE, .9)]
+        observations = tracker.update(frame, boxes)
+        if frame == 2:
+            original = next(obs.track for obs in observations if obs.category == ENCLOSED_VEHICLE)
+    assert next(obs.track for obs in observations if obs.category == ENCLOSED_VEHICLE) == original
+
+
+def test_crossing_time_uses_source_interval_and_keeps_confirmation_time():
+    from core import Counter, Line, Observation
+
+    counter = Counter("cam", (Line("g", (0, 0), (0, 10)),), confirm_crossing=2)
+    assert not counter.update(0, 1.0, (Observation(1, (-6, 5)),))
+    assert not counter.update(1, 1.4, (Observation(1, (3, 5)),))
+    event, = counter.update(2, 1.45, (Observation(1, (4, 5)),))
+    assert event.time == 1.45
+    assert event.crossing_time == pytest.approx(1+0.4*2/3)
