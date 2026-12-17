@@ -196,3 +196,28 @@ so the host CPU (thermal and power budget) is the ceiling. The GPU peaked at
 69–70% utilization. Every stream counted the same three crossings. Four
 1080p streams each ran above 30 FPS. This is about two minutes of load, not a
 long-duration soak. Ledgers: soak-x4 `2f2a40e76b6784d9…`, soak-x3 `ef760ff2be3687d0…`.
+
+## GPU-side scaling to detector size · `2f7d76e`
+
+Headless runs can ask NVDEC to letterbox-scale with `scale_cuda` (bilinear)
+before download (`"decoder_scale": "detector"`). Only a 416×234 or 640×360
+frame crosses the host, and boxes map back to 1080p coordinates. Three
+fresh workers, 600 native frames, CUDA graph:
+
+| Case | Job FPS | Warm p50 ms | Crossings (time s, confidence) |
+| --- | ---: | ---: | --- |
+| Tiny, full 1080p NVDEC | 65.88 | 7.5 | 2.59/.891, 5.28/.866, 8.45/.853 |
+| Tiny, NVDEC + GPU scale | **102.53** | 5.7 | 2.59/.891, 5.28/.865, 8.45/.853 |
+| Tiny, CPU decode + CPU scale | 52.28 | 8.1 | 2.59/.893, 5.28/.863, 8.45/.854 |
+| Original, full 1080p NVDEC | 41.90 | 16.4 | 2.61/.896, 5.29/.888, 8.43/.908 |
+| Original, NVDEC + GPU scale | **46.61** | 17.1 | 2.61/.899, 5.28/.882, 8.43/.904 |
+
+GPU bilinear scaling and OpenCV `INTER_LINEAR` produce slightly different
+pixels. Crossing times moved by at most one frame and confidences by at
+most 0.006. Treat it as a separate profile, not a byte-equivalent one.
+
+Four headless Tiny streams with GPU scaling, no temperature stops, one
+E-core each: repetition aggregates 93.4 (first, cold), 145.2, 148.7 and
+152.1 FPS, about 42 FPS per stream. Zero drops, identical crossings.
+CPU peaked at 92°C, GPU at 69°C and 78% utilization. That is up from
+~117 FPS without GPU scaling.

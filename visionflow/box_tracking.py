@@ -8,8 +8,9 @@ from .core import Observation
 
 
 class BoxTracker:
-    def __init__(self, method: str, fps: float):
+    def __init__(self, method: str, fps: float, lost_buffer: int = 30):
         self.name = method
+        self.lost_buffer = lost_buffer
         if method == "ocsort":
             try:
                 from trackers import OCSORTTracker
@@ -47,9 +48,10 @@ class BoxTracker:
                     for _ in range(gap):
                         tracker.update(sv.Detections.empty())
         self.last = frame
-        # Keep mappings through the upstream one-second lost-track buffer.
+        # Keep mappings through the upstream lost-track buffer.
+        keep = max(self.fps, self.lost_buffer*self.fps/30)+1
         self.identifiers = {key: entry for key, entry in self.identifiers.items()
-                            if frame-entry[1] <= self.fps+1}
+                            if frame-entry[1] <= keep}
         results = []
         for category in sorted(self.trackers.keys() | {box.category for box in boxes}):
             if category not in self.trackers:
@@ -60,7 +62,7 @@ class BoxTracker:
                     options["high_conf_det_threshold"] = .35
                 self.trackers[category] = self.method(
                     frame_rate=self.fps, minimum_consecutive_frames=2,
-                    minimum_iou_threshold=.1, lost_track_buffer=30, **options)
+                    minimum_iou_threshold=.1, lost_track_buffer=self.lost_buffer, **options)
             candidates = [b for b in boxes if b.category == category]
             detections = (sv.Detections(
                 xyxy=np.array([(b.x, b.y, b.x+b.width, b.y+b.height) for b in candidates]),
