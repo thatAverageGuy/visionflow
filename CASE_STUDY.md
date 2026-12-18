@@ -143,3 +143,10 @@ Follow-up engineering on the same day:
 
 Every candidate clip for more event review had camera motion, so review volume
 is limited by footage, not by tooling.
+- **Learned person re-identification (OSNet-AIN).** A person-recognition
+  network now re-finds pedestrians after full occlusion. Vehicles still use
+  colour matching. On two fresh held-out PIE windows, the pedestrian identity
+  survived 10 of 21 occlusions, up from 3 of 21. Track fragments halved and
+  IDF1 rose, but HOTA was mixed (+0.013 and −0.015). The weights were trained
+  on research-only datasets, which is acceptable for this showcase but not for
+  a commercial deployment without retraining.
