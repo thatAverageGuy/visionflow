@@ -134,5 +134,18 @@
    "set06/video_0002 @7590"
   ],
   "next_fresh_windows_rule": "unused set06 videos, 30 s window with most fully-occluded-then-visible pedestrian spans, from annotations only; same frozen configs"
+ },
+ "addendum_mot_2026-12-18": {
+  "frozen_before_any_mot_run": true,
+  "data": "MOTChallenge MOT15 train static-camera sequences TUD-Stadtmitte, PETS09-S2L1, Venice-2, ADL-Rundle-6 (and MOT20-01 if fetched); CC BY-NC-SA 3.0, owner accepted non-commercial data for showcase; never used before by this project",
+  "fetch": "tools/remote_zip.py (HTTP range extraction of selected sequences)",
+  "configs": {
+   "primary": "yolox-fp32 640, threshold .1, ByteTrack, lost buffer 30 frames at 30 FPS scaled to sequence rate, bottom anchor, persons only",
+   "range": "primary at 960 input",
+   "hybrid": "primary + OSNet relink cosine .25"
+  },
+  "geometry_rule": "horizontal and vertical lines through image centre; zone = middle half of each axis; box-bottom points; fixed before viewing any frame",
+  "counting_truth": "derive_crossings on ground-truth box bottoms; match by line+direction within 1.0 s",
+  "caveat": "truth lines are synthetic, not chosen by a site operator; this measures counting fidelity to ground-truth tracks, not a deployed site"
  }
 }
