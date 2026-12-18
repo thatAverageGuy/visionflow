@@ -66,8 +66,8 @@ applied.
 
 - **Sparse to moderate scenes, line through the walking area.** On the
   held-out sequences, 22 of 25 true crossings were counted, with 27 events
-  predicted. Crossing times landed within 0.06 s. Occupancy error was about
-  1–2 people. This is the measured basis for offering pedestrian line counting
+  predicted. Crossing times landed within 0.06 s. Mean occupancy error was
+  1.1–2.4 people. This is the measured basis for offering pedestrian line counting
   on sparse fixed cameras.
 - **Horizontal lines placed on the horizon.** In Venice-2 and ADL-Rundle-6, the
   synthetic horizontal line runs along the far pavement. Distant pedestrians'

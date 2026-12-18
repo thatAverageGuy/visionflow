@@ -150,3 +150,10 @@ is limited by footage, not by tooling.
   IDF1 rose, but HOTA was mixed (+0.013 and −0.015). The weights were trained
   on research-only datasets, which is acceptable for this showcase but not for
   a commercial deployment without retraining.
+- **First check against human ground truth.** Public MOTChallenge
+  static-camera sequences have fully labelled pedestrian tracks. On held-out
+  sparse scenes, VisionFlow counted 22 of 25 true line crossings, with 27
+  predicted and timing within 0.06 s. In a dense crowd it found only 10 to 16
+  of 26. Two deployment rules came out of this: a counting line must cross the
+  near walking area, not the horizon, and a wide deadband breaks counting at
+  low frame rates. See [MOT-EVAL.md](qualification/MOT-EVAL.md).

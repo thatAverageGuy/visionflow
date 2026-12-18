@@ -21,6 +21,7 @@ has not happened.
 | Adaptive inference scheduling | Implemented | Ottawa 7/7 events at 5% detector calls; Tokyo needs full cadence | Reference is full cadence, not labels |
 | Single camera, GPU | Implemented | Tiny 102.5 FPS headless, original 46.6 FPS ([GPU-PIPELINE.md](GPU-PIPELINE.md)) | One laptop RTX 4050; host CPU is the ceiling |
 | Several cameras on one host | Implemented | 4 headless streams 145–152 FPS total, zero drops, identical crossings | Same clip replicated; CPU at 92 °C without limits |
+| Pedestrian line counting, fixed camera (ground truth) | Measured | MOTChallenge held-out: 22/25 crossings, 27 predicted, timing ≤0.06 s ([MOT-EVAL.md](MOT-EVAL.md)) | Line must cross the near walking area; dense crowds 10–16/26 |
 | Learned person re-ID (OSNet-AIN, research-trained weights) | Implemented, opt-in | Fresh held-out: ped id kept across occlusion 3/21 → 10/21; HOTA mixed ([TRACKING.md](TRACKING.md)) | Showcase licence only; small sample |
 | Cross-camera re-identification | Not implemented (embedding piece now exists) | Design below | No licensed overlapping multi-camera data available locally |
 | FP16 ONNX Runtime | Tried, rejected | Events identical; 25–30% slower ([GPU-PIPELINE.md](GPU-PIPELINE.md)) | TensorRT FP16 is the expected win; libraries too large for the link |
