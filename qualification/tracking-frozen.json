@@ -146,6 +146,32 @@
   },
   "geometry_rule": "horizontal and vertical lines through image centre; zone = middle half of each axis; box-bottom points; fixed before viewing any frame",
   "counting_truth": "derive_crossings on ground-truth box bottoms; match by line+direction within 1.0 s",
-  "caveat": "truth lines are synthetic, not chosen by a site operator; this measures counting fidelity to ground-truth tracks, not a deployed site"
+  "caveat": "truth lines are synthetic, not chosen by a site operator; this measures counting fidelity to ground-truth tracks, not a deployed site",
+  "dev_sequences": [
+   "TUD-Stadtmitte",
+   "PETS09-S2L1"
+  ],
+  "test_sequences": [
+   "Venice-2",
+   "ADL-Rundle-6",
+   "MOT20-01"
+  ],
+  "dev_findings": {
+   "deadband": "rejected: a deadband wider than ~2 px lets the counter's 0.5 s side memory expire mid-band at low frame rates (PETS 7 FPS: 48 -> 1 matched)",
+   "confirm_crossing": "3 observed frames chosen: TUD extras 17 -> 7, PETS matched 48 -> 47",
+   "dev_results": {
+    "TUD c1": "4/4 matched, 21 predicted",
+    "TUD c3": "4/4, 11 predicted",
+    "PETS c1": "48/63, 53 predicted",
+    "PETS c3": "47/63, 48 predicted",
+    "PETS hybrid": "HOTA 0.476 -> 0.518, IDSW 48 -> 26"
+   }
+  },
+  "frozen_test_configs": {
+   "primary": "confirm 1",
+   "counting": "confirm 3",
+   "hybrid": "confirm 3 + OSNet relink",
+   "range": "confirm 3, 960 input"
+  }
  }
 }
