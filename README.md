@@ -2,12 +2,49 @@
 
 VisionFlow is a self-hosted video analytics platform for fixed cameras. It
 counts people and vehicles, raises alerts, keeps a video clip as evidence for
-each one, and measures its own accuracy on each camera.
+each one, lets you search what each camera saw, and measures its own accuracy
+on each camera.
 
-- [Platform guide](PLATFORM.md): live cameras, alert rules, accuracy reports and
-  the optional console.
-- [Measured results](qualification/PLATFORM-EVAL.md), including what failed.
-- [Recorded-video workspace](WORKSPACE.md): jobs, review, comparison and export.
+## Try it
+
+With Docker, Compose and curl:
+
+```sh
+./demo.sh
+```
+
+It serves a public traffic clip as a live camera and prints the console address
+and password. `./demo.sh --verify` scores the count against the clip's labels.
+
+## Where it stands
+
+- Two live 720p cameras at 25 FPS on an RTX 4050 laptop, all frames processed.
+- Accuracy is mixed: one of two unseen vehicle clips passed, some alert rules
+  fail, and motorcycles waiting on a line are counted twice.
+- Tested with simulated cameras only. Never run on a physical camera or a
+  customer site, and not measured over long periods.
+
+## Documentation
+
+- [All documentation](docs/README.md)
+- [Platform guide](PLATFORM.md)
+- [Measured results](qualification/PLATFORM-EVAL.md), including what failed
+- [Case study](CASE_STUDY.md)
+- [Third-party material and licences](THIRD_PARTY.md)
+
+## Development
+
+```sh
+uv venv .venv
+uv pip sync requirements.txt
+uv pip install --no-deps -e .
+.venv/bin/python -m pytest -q
+```
+
+`requirements-product.txt` adds what the detector runtime and search by
+description need.
+
+The sections below describe the earlier recorded-video experiments.
 
 ## Engineering fixtures
 
