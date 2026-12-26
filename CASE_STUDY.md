@@ -23,7 +23,7 @@ optional console.
 | Question | Result |
 | --- | --- |
 | Vehicle counting, two unseen junction clips | One clip passed (17/18 found, 17/21 real); one failed (22/23 found, 22/29 real) |
-| Two live 720p cameras, main model | Met 25 FPS on a quiet laptop (3 of 3); failed when other programs competed (0 of 3) |
+| Two live 720p cameras, main model, final code | 25 FPS, 100% processed, events saved within 124 ms (95th percentile), 3 of 3; an earlier build failed when other programs competed |
 | Alert rules, mixed people and vehicle clips | Two of five kinds passed |
 | Alert rules, unseen vehicle footage | Three of five passed; "too many inside" and wrong way failed |
 | Search by description | Top 10 usually 50 to 67% correct for cars by colour |

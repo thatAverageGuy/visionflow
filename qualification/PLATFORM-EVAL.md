@@ -95,6 +95,26 @@ scored once. Shipped settings, YOLOX 640.
   contain no motorcycles, and both clips that show it are spent.
 - The unseen sequences (seq_22, seq_26) are now used.
 
+### Final code, with search records
+
+Search added work to each camera process, so the main model ran again under the
+frozen conditions.
+
+| Runs | Code | Processed | p95 commit ms | Saved events lost | Result |
+| --- | --- | --- | --- | --- | --- |
+| final-1 to 3 | records saved one by one (`767c7f0`) | 100% | 666 to 840 | 0 | **Fail** |
+| release-1 to 3 | records saved in one cheap commit (`8158e70`) | 100% | 106 to 124 | 0 | Pass |
+
+All six held 25 FPS on both cameras. Load average was about 2 to 5.
+
+## Clean install
+
+From a fresh clone with the image and downloads removed, `./demo.sh` reached a
+live camera with events in 93 s (base image layers were already present),
+`--search` returned results, and `--verify` found 19 of 23 labelled crossings
+with 19 of 20 counts real. The demo runs on the processor at 10 FPS. This was
+the same laptop, not a second machine.
+
 ## Search
 
 **Filters.** A test compares 200 random filter combinations with an independent
