@@ -318,3 +318,29 @@ def test_rules_over_the_real_engine_with_stride():
     alerts = [a for n in range(40)
               for a in rules.evaluate(n/10, NOON+n/10, analytics.step(n, n/10, None), frame=n)]
     assert [a.kind for a in alerts] == ["restricted_area", "stopped"]
+
+
+def standing(track, x=50):
+    return {track: (float(x), 60.0)}
+
+
+def test_waiting_object_that_changes_id_is_reported_once():
+    e = engine(rule(cooldown_s=0))
+    assert len(play(e, [standing(1)]*15+[{}]*3+[standing(2)]*5)) == 1
+    loiter = engine(rule("loitering", seconds=2, cooldown_s=0))
+    alerts = play(loiter, [standing(1)]*15+[{}]*3+[standing(2)]*5)
+    assert [a.track for a in alerts] == [2] and alerts[0].detail == {"dwell_s": 2.0}
+
+
+@pytest.mark.parametrize("frames", [
+    # a moving object, then a new one where it was last seen
+    [{1: (10.0+4*i, 60.0)} for i in range(15)]+[{}]*3+[{2: (66.0, 60.0)}]*5,
+    # a second object elsewhere while the first has gone
+    [standing(1, 20)]*15+[{}]*3+[standing(2, 80)]*5,
+    # too long after the first left
+    [standing(1)]*15+[{}]*25+[standing(2)]*5,
+    # both in view at once
+    [standing(1)]*15+[standing(1) | standing(2)]*5,
+])
+def test_other_new_objects_are_still_reported(frames):
+    assert [a.track for a in play(engine(rule(cooldown_s=0)), frames)] == [1, 2]

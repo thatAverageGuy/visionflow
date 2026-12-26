@@ -23,6 +23,11 @@ from .vehicle_tracking import ENCLOSED_VEHICLE, ENCLOSED_VEHICLE_CLASSES
 MAX_RULES = 64
 # A stopped window keeps about this many points however long it is.
 PATH_POINTS = 128
+# A waiting object that the tracker loses and finds again under a new id keeps
+# its visit, so it is not reported twice. "Waiting" is at most STILL box heights
+# of movement over its last RECENT samples; the new box must overlap where it
+# stood by HANDOFF_IOU within HANDOFF_S seconds.
+HANDOFF_S, HANDOFF_IOU, STILL, RECENT = 2.0, .5, .25, 30
 # Absorbs float error in timestamps that land exactly on a threshold.
 TICK = 1e-6
 
@@ -174,6 +179,26 @@ def movement(path) -> float:
     return hypot(*np.ptp(points, axis=0)) / max(1.0, float(np.median(rows[:, 3])))
 
 
+def overlap(a, b) -> float:
+    width = max(0.0, min(a[2], b[2])-max(a[0], b[0]))
+    height = max(0.0, min(a[3], b[3])-max(a[1], b[1]))
+    shared = width*height
+    union = (a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-shared
+    return shared/union if union > 0 else 0.0
+
+
+def resting_box(boxes):
+    """The box an object has been standing in, or None if it was moving."""
+    if len(boxes) < 10:
+        return None
+    rows = np.asarray(boxes)
+    centres = (rows[:, :2]+rows[:, 2:])/2
+    drift = np.median(centres[-5:], axis=0)-np.median(centres[:5], axis=0)
+    if hypot(*drift) > STILL*float(np.median(rows[:, 3]-rows[:, 1])):
+        return None
+    return np.median(rows, axis=0)
+
+
 class RuleEngine:
     """Evaluate one camera's rules.
 
@@ -198,6 +223,8 @@ class RuleEngine:
         self.visits: dict[tuple[str, int], Visit] = {}
         self.excess: dict[str, Excess] = {}
         self.sampled: float | None = None
+        # (zone, track) -> (recent boxes, last stamp, visit), kept briefly after a track ends.
+        self.recent: dict[tuple[str, int], tuple[deque, float, Visit]] = {}
 
     def evaluate(self, stamp: float, wall_time: float, step: Step, *,
                  frame: int | None = None) -> list[Alert]:
@@ -237,11 +264,40 @@ class RuleEngine:
                 if visit is None:
                     if inside is None:
                         continue
-                    visit = self.visits[key] = Visit(entered=stamp)
+                    visit = self._handoff(zone.name, stamp, step.boxes.get(obs.track), present)
+                    self.visits[key] = visit = visit or Visit(entered=stamp)
                 visit.last_seen, visit.category = stamp, obs.category
                 visit.hits += inside is True
                 self._follow(visit, zone.name, stamp, obs, step.boxes.get(obs.track))
         self.sampled = stamp
+        self._remember(stamp, step, present)
+
+    def _handoff(self, zone, stamp, box, present):
+        """Return the visit of a waiting object that this new track has replaced."""
+        if box is None:
+            return None
+        best, found = HANDOFF_IOU, None
+        for key, (boxes, seen, _) in self.recent.items():
+            if key[0] != zone or key[1] in present or stamp-seen > HANDOFF_S:
+                continue
+            stood = resting_box(boxes)
+            if stood is not None and overlap(box, stood) >= best:
+                best, found = overlap(box, stood), key
+        if found is None:
+            return None
+        self.visits.pop(found, None)
+        return self.recent.pop(found)[2]
+
+    def _remember(self, stamp, step, present):
+        for key, visit in self.visits.items():
+            if key[1] in present and (box := step.boxes.get(key[1])) is not None:
+                entry = self.recent.get(key)
+                boxes = entry[0] if entry else deque(maxlen=RECENT)
+                boxes.append(box)
+                self.recent[key] = boxes, stamp, visit
+        for key, (_, seen, _) in tuple(self.recent.items()):
+            if stamp-seen > HANDOFF_S:
+                del self.recent[key]
 
     def _follow(self, visit, zone, stamp, obs, box):
         if box is None:
