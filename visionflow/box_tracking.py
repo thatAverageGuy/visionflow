@@ -32,7 +32,10 @@ class BoxTracker:
         self.identifiers: dict[tuple[int, int], tuple[int, int]] = {}
 
     def update(self, frame: int, boxes: tuple[Box, ...]) -> tuple[Observation, ...]:
-        rows = self.update_boxes(frame, boxes)
+        return self.observe(self.update_boxes(frame, boxes))
+
+    def observe(self, rows) -> tuple[Observation, ...]:
+        """Turn (id, xyxy, score, category) rows into anchored observations."""
         # Kept for trajectory export: the boxes behind the last observations.
         self.last_boxes = {identifier: xyxy for identifier, xyxy, _, _ in rows}
         # "bottom" is the ground-contact point reviewers label; "center" is
