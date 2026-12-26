@@ -1,4 +1,52 @@
-# Private case study · directional counting on one recorded camera
+# VisionFlow case study
+
+A self-hosted platform that turns fixed cameras into counts and alerts that can
+be checked. One person's engineering showcase, built on public footage. It has
+not run on a physical camera or a customer site.
+
+## Problem
+
+Counting lines and alert zones are common. What a buyer cannot usually see is how
+often they are wrong on their own camera. VisionFlow ties every count and alert
+to a video clip and lets each camera be scored against hand-marked footage.
+
+## What was built
+
+One counting engine shared by live and recorded video; one supervised process per
+camera; an events ledger written before anything is shown; five alert rules with
+schedules, webhooks and MQTT; evidence clips; per-camera accuracy reports; search
+by class, place, time and description; trends; sign-in, roles, retention and an
+optional console.
+
+## What was measured
+
+| Question | Result |
+| --- | --- |
+| Vehicle counting, two unseen junction clips | One clip passed (17/18 found, 17/21 real); one failed (22/23 found, 22/29 real) |
+| Two live 720p cameras, main model | Met 25 FPS on a quiet laptop (3 of 3); failed when other programs competed (0 of 3) |
+| Alert rules, mixed people and vehicle clips | Two of five kinds passed |
+| Alert rules, unseen vehicle footage | Three of five passed; "too many inside" and wrong way failed |
+| Search by description | Top 10 usually 50 to 67% correct for cars by colour |
+
+Details, limits and failures: [PLATFORM-EVAL.md](qualification/PLATFORM-EVAL.md).
+
+## What did not work
+
+- Motorcycles waiting on a counting line swap identities and are counted twice.
+- A fix that carried an identity across a lost track removed some repeat alerts
+  but also lost real ones in crowded traffic, so it was removed.
+- A shorter, occlusion-aware anchor point and a wider line deadband did not earn
+  their place on tuning footage.
+
+## Where it could be offered
+
+A fixed-scope pilot on one or two cameras: record a sample, mark it, and report
+accuracy per line before anything is relied on. Selling it would first need
+replacements for the research-only and non-commercial weights and data.
+
+---
+
+# Earlier study · directional counting on one recorded camera
 
 The workflow accepts a recorded clip and operator-defined gates, exports
 timestamped crossing records with an annotated clip, and serves the completed

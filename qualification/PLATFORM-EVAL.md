@@ -95,6 +95,34 @@ scored once. Shipped settings, YOLOX 640.
   contain no motorcycles, and both clips that show it are spent.
 - The unseen sequences (seq_22, seq_26) are now used.
 
+## Search
+
+**Filters.** A test compares 200 random filter combinations with an independent
+filter over every stored event; all match (`tests/test_search.py`).
+
+**Search by description.** Protocol:
+[text-search-frozen.json](text-search-frozen.json), queries committed before any
+result. 168 vehicle pictures from the six SVMOT sequences, cut from labelled
+boxes. Type is SVMOT's label; colour was labelled by AI review before the model
+saw the pictures. CLIP ViT-B/32 on the processor. "Random" is the share a random
+order would get right.
+
+| Query | Matching pictures | Top 5 correct | Top 10 correct | Average precision | Random |
+| --- | --- | --- | --- | --- | --- |
+| a white car | 43 | 40% | 50% | 0.59 | 0.26 |
+| a black car | 34 | 60% | 60% | 0.47 | 0.20 |
+| a silver car | 55 | 60% | 60% | 0.40 | 0.33 |
+| a red car | 9 | 80% | 56% | 0.58 | 0.05 |
+| a blue car | 8 | 60% | 63% | 0.57 | 0.05 |
+| a bus | 3 | 100% | 100% | 1.00 | 0.02 |
+| a truck | 6 | 60% | 67% | 0.70 | 0.04 |
+| a van | 5 | 20% | 40% | 0.21 | 0.03 |
+
+- Top 10 is out of the number that could be right, when that is under 10.
+- It is a way to shortlist, not an answer: in most queries four of the first ten
+  are wrong. It always returns results, even when nothing matches.
+- Not tested: people, motorcycles, night, system-made crops, or longer phrases.
+
 ## Live cameras
 
 `tools/live_cameras.py`, two simulated 720p 25 FPS cameras over loopback RTSP,

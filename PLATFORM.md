@@ -5,6 +5,22 @@ Every crossing or alert links to a short video clip, and each camera can get an
 accuracy report measured on its own footage. It runs on one machine and sends
 nothing anywhere unless an alert destination is added.
 
+## Try it
+
+With Docker and curl installed:
+
+```sh
+./demo.sh            # a public traffic clip as a live camera, with the console
+./demo.sh --verify   # score the count on that clip against its labels
+./demo.sh --search   # also search by description (600 MB more)
+./demo.sh --stop     # stop and delete the demo's data
+```
+
+It downloads the clip (Zenodo 18195750, CC BY 4.0) and YOLOX-Tiny (Apache-2.0),
+checks their hashes, and prints the console address and a new password. It runs
+on the processor at 10 frames per second. `--verify` last gave 19 of 23 labelled
+crossings found, with 19 of 20 counts real.
+
 ## Start
 
 Python 3.13 and FFmpeg with `libx264` are needed.
@@ -93,10 +109,21 @@ day, so receivers should ignore a repeated `alert_id`.
 Fewer than 20 marked crossings cannot support a verdict. The report says
 whether a person or an AI did the marking.
 
+## Search and trends
+
+The console's **Search** page lists the objects each camera saw, filtered by
+camera, class, line or area, and time, with a picture and the evidence clip. A
+camera's **Trends** tab shows objects by hour of day and where they stood.
+
+Search by description needs a folder with the ONNX export of CLIP ViT-B/32
+(MIT), given as `serve --search-model DIR`, and `pip install -e ".[search]"`.
+It ranks pictures and is often wrong; see the measured table.
+
 ## Privacy and retention
 
 Video stays on the machine. Events and alerts are kept 90 days and clips 14 by
-default, set per camera. Camera addresses, including their passwords, are in
+default, set per camera. Object pictures follow the clip period, and object
+records follow the event period. Camera addresses, including their passwords, are in
 `platform.sqlite3`, which only its owner can read. They are never returned by
 the API or written to logs. Back up the workspace folder with the service
 stopped, and protect that copy too.
