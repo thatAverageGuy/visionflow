@@ -5,6 +5,12 @@ counts people and vehicles, raises alerts, keeps a video clip as evidence for
 each one, lets you search what each camera saw, and measures its own accuracy
 on each camera.
 
+[![Boxes, ids and a running count drawn over a riverside road, then an old town street](docs/media/visionflow-demo.webp)](docs/media/visionflow-demo.mp4)
+
+[Watch the 70 second demo](docs/media/visionflow-demo.mp4) (no sound). It shows
+real output, including a scene it gets wrong.
+[How it was made, and footage credits](docs/media/README.md).
+
 ## Try it
 
 With Docker, Compose and curl:

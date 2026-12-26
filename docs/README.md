@@ -2,6 +2,7 @@
 
 ## Use it
 - [README](../README.md): what it is and how to start
+- [Demo video](media/visionflow-demo.mp4) and [how it was made](media/README.md)
 - [Platform guide](../PLATFORM.md): live cameras, rules, accuracy reports, search, console
 - [Recorded-video workspace](../WORKSPACE.md): jobs, review, comparison, export
 - [Third-party material and licences](../THIRD_PARTY.md)

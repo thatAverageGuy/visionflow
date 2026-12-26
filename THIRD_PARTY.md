@@ -1,7 +1,8 @@
 # Third-party material
 
-No footage, dataset or model weight is stored in this repository. Scripts
-download them. Small hand or AI labels made against public footage are included.
+No dataset or model weight is stored in this repository. Scripts download them.
+The only footage is the demo video, cut from three openly licensed clips
+([credits](docs/media/README.md)). Small hand or AI labels made against public footage are included.
 
 | Material | Used for | Licence |
 | --- | --- | --- |
@@ -13,7 +14,13 @@ download them. Small hand or AI labels made against public footage are included.
 | MOTChallenge sequences | tracking and counting evaluation | CC BY-NC-SA 3.0 |
 | PIE annotations and clips | tracking evaluation | MIT annotations |
 | Wikimedia Commons clips | early fixtures | see [DATA.md](DATA.md) |
-| Barlow font | console | OFL ([licence](visionflow/web/console/BARLOW-LICENSE.txt)) |
+| Three Wikimedia Commons clips (CC0 1.0, CC BY 3.0) | demo video | [credits](docs/media/README.md) |
+| Barlow font | console, demo video | OFL ([licence](visionflow/web/console/BARLOW-LICENSE.txt)) |
 
 The research-only and non-commercial items are fine for this showcase. Selling
 VisionFlow would first need replacements or separate permission.
+
+The Zenodo 18195750 record is published as CC BY 4.0, but its author took the two
+clips from a broadcaster's YouTube channel and from the AI City Challenge 2022.
+Whether that licence covers the pictures themselves is unclear, so the demo video
+does not use them. `demo.sh` still downloads one for local use.
