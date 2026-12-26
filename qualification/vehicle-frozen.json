@@ -1,0 +1,56 @@
+{
+ "schema": "visionflow.vehicle-protocol/v1",
+ "frozen_at": "2026-12-26",
+ "frozen_before_any_system_output": true,
+ "data": {
+  "source": "Zenodo 18195750",
+  "licence": "CC BY 4.0",
+  "files_sha256": {
+   "AICC22-Custom/AICC22-Custom_GroundTruth.txt": "b2587a51337358f9aa5a275e979f2f0ce9458c587f90219284d517700ad074ad",
+   "AICC22-Custom/AICC22-Custom_Original-video.mp4": "7a64c261723603bbc55c1573084cbb2ca62ff4ee32723c92177e8c4a4f3cfa4c",
+   "VNTraffic/VNTraffic_GroundTruth.txt": "1c3d141aa8c80e2dc5916e0923ff203e6923c25ed35f3cbbe0f11cd3dbb51d1c",
+   "VNTraffic/VNTraffic_Original-video.mp4": "7b4ee8eb6def9717d107d55b71b63fad265358d191c85051fc323c6fab290d57"
+  }
+ },
+ "split": "No tuning on either clip, so both are held out. Any later tuning ends that status.",
+ "engine_config": {
+  "method": "bytetrack",
+  "anchor": "bottom",
+  "confirm_crossing": 3,
+  "classes": [
+   1,
+   2,
+   3,
+   5,
+   7
+  ],
+  "group_enclosed_vehicles": true
+ },
+ "setups": {
+  "primary": {
+   "weights": "yolox-fp32.onnx",
+   "input_size": 640,
+   "threshold": 0.1
+  },
+  "secondary": {
+   "weights": "yolox-tiny.onnx",
+   "input_size": 416,
+   "threshold": 0.1
+  }
+ },
+ "geometry": "centre horizontal line, centre vertical line, centre zone over the middle half of each axis; box-bottom points",
+ "alignment": "label row r is video frame index r-1, from the dataset's annotated video; row 0 is dropped",
+ "frames": "only frames that have labels are scored; unlabelled leading and trailing frames still feed the engine",
+ "event_match": "one to one by line and direction within 1.0 s",
+ "truth_max_gap": "1.5 frames",
+ "pass": {
+  "recall": 0.8,
+  "precision": 0.8,
+  "on": "both lines pooled, per clip, primary setup"
+ },
+ "known_label_limits": [
+  "VNTraffic leaves many motorcycles unlabelled, so extra events there are an upper bound on false events and precision is a lower bound.",
+  "Occupancy and HOTA on VNTraffic are affected the same way."
+ ],
+ "statistics": "Wilson 95% intervals; counts always shown; clips are short, so this is a check and not a qualification"
+}
