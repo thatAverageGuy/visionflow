@@ -52,5 +52,12 @@
   "VNTraffic leaves many motorcycles unlabelled, so extra events there are an upper bound on false events and precision is a lower bound.",
   "Occupancy and HOTA on VNTraffic are affected the same way."
  ],
- "statistics": "Wilson 95% intervals; counts always shown; clips are short, so this is a check and not a qualification"
+ "statistics": "Wilson 95% intervals; counts always shown; clips are short, so this is a check and not a qualification",
+ "amendment_1": {
+  "date": "2026-12-26",
+  "before_any_VNTraffic_output": true,
+  "reason": "scoring stopped on contradictory labels: VNTraffic has two (frame, id) pairs with two different boxes, (2, 31) and (208, 49)",
+  "rule": "drop every row of a contradictory (frame, id) pair; the frame-gap rule then excludes any crossing that needed it",
+  "aicc22_affected": false
+ }
 }

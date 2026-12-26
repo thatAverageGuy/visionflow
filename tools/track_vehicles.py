@@ -38,6 +38,9 @@ def main():
         frame, ident, x, y, w, h = (int(float(v)) for v in row.split(",")[:6])
         if frame:
             truth[frame].append((ident, (x, y, x+w, y+h)))
+    for frame, rows in truth.items():  # amendment 1: contradictory labels for one object
+        ids = [ident for ident, _ in rows]
+        truth[frame] = [row for row in rows if ids.count(row[0]) == 1]
     capture = cv2.VideoCapture(str(args.clip / f"{name}_Original-video.mp4"))
     fps, width, height = (capture.get(p) for p in
                           (cv2.CAP_PROP_FPS, cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))

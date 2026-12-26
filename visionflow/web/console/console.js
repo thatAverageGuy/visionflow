@@ -412,6 +412,7 @@ async function start() {
   route();
 }
 
-addEventListener("hashchange", () => { route(); view.focus({preventScroll: true}); });
+// Until a start succeeds (service down, signed out) there is nothing to route to.
+addEventListener("hashchange", () => { if ($("bar").hidden) start(); else route(); view.focus({preventScroll: true}); });
 setInterval(badge, 10000);
 start();

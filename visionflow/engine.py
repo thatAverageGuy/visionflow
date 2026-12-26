@@ -88,6 +88,9 @@ class Engine:
         if not isfinite(stamp):
             raise ValueError("invalid decoder timestamp")
         started = perf_counter_ns()
+        if self.motion is not None:
+            # The reach between frames was set on small video; keep it in proportion.
+            self.tracker.radius = 16*max(1.0, image.shape[1]/640)
         continuous = self.stamp is None or (not discontinuity and stamp-self.stamp <= self.max_gap)
         if not continuous:
             self.counter.reset()
