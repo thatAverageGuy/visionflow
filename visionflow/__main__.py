@@ -71,6 +71,8 @@ def main():
     console.add_argument("--service", default="http://127.0.0.1:8000", help="address of the running service")
     console.add_argument("--port", type=int, choices=range(1, 65536), default=8100, metavar="PORT")
     console.add_argument("--listen", default="127.0.0.1")
+    console.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                         help="extra hostname browsers may use to reach the console")
     args = parser.parse_args()
     if args.command == "user":
         store = Store(args.workspace)
@@ -84,8 +86,11 @@ def main():
         print(f"Saved {args.role} {args.name}. Sign-in is now required.")
         return
     if args.command == "console":
-        from .console import create_console
-        uvicorn.run(create_console(args.service), host=args.listen, port=args.port)
+        from .console import create_console, sign_in_required
+        if args.listen != "127.0.0.1" and not sign_in_required(args.service):
+            parser.error("create a sign-in with 'visionflow user NAME' before listening beyond this machine")
+        hosts = ("127.0.0.1", "localhost", "[::1]", *args.allow_host)
+        uvicorn.run(create_console(args.service, hosts), host=args.listen, port=args.port)
         return
     if args.command == "analyze":
         if args.output.exists():

@@ -16,15 +16,11 @@ from time import monotonic, monotonic_ns, time
 
 import cv2
 
-from .accuracy import SetupMonitor
 from .config import Config
 from .evidence import Recorder, draw
 from .live import FrameQueue, check_source, read_rtsp
-from .models import build_detector, build_relinker, read_profile
 from .process import exit_with_parent
-from .rules import Rule, RuleEngine
 from .store import Store
-from .stream_analytics import StreamAnalytics
 
 VIEW_INTERVAL, IDLE_INTERVAL = .2, 10.0
 QUEUE_FRAMES = 4
@@ -115,6 +111,12 @@ class Committer:
 
 
 def run(request, stop: Event):
+    # Loaded here so connection checks and samples start quickly.
+    from .accuracy import SetupMonitor
+    from .models import build_detector, build_relinker, read_profile
+    from .rules import Rule, RuleEngine
+    from .stream_analytics import StreamAnalytics
+
     root = Path(request["root"])
     store = Store(root)
     store.prepare()

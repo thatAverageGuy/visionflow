@@ -133,7 +133,9 @@ def main():
         for name in names:
             done = after[name]["frames"]-before[name]["frames"]
             lost = after[name]["dropped"]-before[name]["dropped"]
-            result["steady"][name] = {"fps": round(done/elapsed, 2), "processed": round(done/(done+lost), 4),
+            # Status is a periodic snapshot, so divide by its own clock, not ours.
+            window = after[name]["heartbeat"]-before[name]["heartbeat"]
+            result["steady"][name] = {"fps": round(done/window, 2), "processed": round(done/(done+lost), 4),
                                       "commit_p95_ms": after[name]["commit_p95_ms"], "events": after[name]["events"],
                                       "slowest_frame_ms": after[name]["slowest_frame_ms"],
                                       "runtime": after[name]["runtime"]}
