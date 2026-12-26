@@ -44,32 +44,42 @@ class EventOutbox:
     def append_frame(self, stream: str, epoch: int, frame: int,
                      crossings: tuple[Event,...]=(), zones: tuple[ZoneEvent,...]=()):
         """Commit every transition from a frame in one SQLite transaction."""
-        records=[]
+        return self.append_batch([(stream,epoch,frame,crossings,zones)])[0]
+
+    @staticmethod
+    def records(stream, epoch, frame, crossings, zones):
+        rows=[]
         for event in crossings:
             if event.epoch != epoch or event.frame != frame:
                 raise ValueError("crossing belongs to another frame")
-            key=[stream,epoch,frame,event.track,event.line,event.direction]
-            records.append((key,asdict(event)))
+            rows.append(([stream,epoch,frame,event.track,event.line,event.direction],asdict(event)))
         for event in zones:
-            key=["zone",stream,epoch,frame,event.track,event.zone,event.kind]
-            records.append((key,dict(asdict(event),epoch=epoch,frame=frame)))
-        if not records:
-            return []
+            rows.append((["zone",stream,epoch,frame,event.track,event.zone,event.kind],
+                         dict(asdict(event),epoch=epoch,frame=frame)))
+        return rows
 
-        cursors=[]
+    def append_batch(self, frames) -> list[list[int]]:
+        """Commit several frames together; each commit costs a disk flush."""
+        batch=[(item[0],item[1],self.records(*item)) for item in frames]
+        if not any(rows for _,_,rows in batch):
+            return [[] for _ in batch]
+        result=[]
         with closing(self.connect()) as db, db:
             committed=time()
-            for key, event in records:
-                event_id=sha256(encode(key).encode()).hexdigest()
-                payload=encode(event)
-                db.execute("""INSERT INTO outbox(event_id,stream,epoch,payload,committed)
-                    VALUES (?,?,?,?,?) ON CONFLICT(event_id) DO NOTHING""",
-                           (event_id,stream,epoch,payload,committed))
-                existing=db.execute("SELECT payload,cursor FROM outbox WHERE event_id=?",(event_id,)).fetchone()
-                if existing["payload"] != payload:
-                    raise ValueError("replayed event differs from durable record")
-                cursors.append(existing["cursor"])
-        return cursors
+            for stream, epoch, rows in batch:
+                cursors=[]
+                for key, event in rows:
+                    event_id=sha256(encode(key).encode()).hexdigest()
+                    payload=encode(event)
+                    db.execute("""INSERT INTO outbox(event_id,stream,epoch,payload,committed)
+                        VALUES (?,?,?,?,?) ON CONFLICT(event_id) DO NOTHING""",
+                               (event_id,stream,epoch,payload,committed))
+                    existing=db.execute("SELECT payload,cursor FROM outbox WHERE event_id=?",(event_id,)).fetchone()
+                    if existing["payload"] != payload:
+                        raise ValueError("replayed event differs from durable record")
+                    cursors.append(existing["cursor"])
+                result.append(cursors)
+        return result
 
     def events(self,stream: str,after: int=0,limit: int=100):
         if after < 0 or not 1 <= limit <= 250:

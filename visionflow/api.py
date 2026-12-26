@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .fingerprint import digest
 from .pipeline import Config
+from .platform_api import install
 from .sample import SAMPLE, generate
 from .worker import Worker
 from .workspace import ARTIFACTS, Conflict, Missing, QueueFull, Workspace
@@ -40,6 +41,21 @@ class Settings:
     max_frames: int = 216_000
     timeout: int = 3600
     allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost", "[::1]")
+    camera_hosts: tuple[str, ...] = ()
+    alert_hosts: tuple[str, ...] = ()
+    runtime: str = "auto"
+    input_size: int = 640
+    threshold: float = .1
+    model: str = "yolox"
+    reid: Path | None = None
+
+    def profile(self) -> dict | None:
+        """The one model setup that recorded jobs and live cameras both use."""
+        if self.weights is None:
+            return None
+        return {"weights": str(self.weights), "runtime": self.runtime, "model": self.model,
+                "input_size": self.input_size, "threshold": self.threshold,
+                "reid": str(self.reid) if self.reid else None}
 
 
 class Submission(BaseModel):
@@ -99,10 +115,26 @@ def probe(path, suffix, poster):
         raise ValueError("source video could not be decoded") from exc
 
 
+def make_review_copy(source, target):
+    temporary = target.with_suffix(".tmp")
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-protocol_whitelist", "file", "-i", str(source),
+                        "-map", "0:v:0", "-an", "-vf", "scale='min(960,iw)':-2", "-fps_mode", "passthrough",
+                        "-c:v", "libx264", "-preset", "veryfast", "-threads", "2", "-pix_fmt", "yuv420p",
+                        "-g", "15", "-movflags", "+faststart", "-f", "mp4", str(temporary)],
+                       check=True, capture_output=True, timeout=900)
+        temporary.replace(target)
+    except subprocess.SubprocessError as exc:
+        raise Conflict("this recording could not be converted for review") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def create_app(settings: Settings, *, start_worker=True):
     workspace = Workspace(settings.root.resolve(), settings.max_active)
-    worker = Worker(workspace, settings.weights, settings.max_frames, settings.timeout)
+    worker = Worker(workspace, settings.weights, settings.max_frames, settings.timeout, settings.profile())
     assets_limit = anyio.CapacityLimiter(2)
+    copies_limit = anyio.CapacityLimiter(1)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -117,15 +149,19 @@ def create_app(settings: Settings, *, start_worker=True):
             if settings.weights and not settings.weights.is_file():
                 raise RuntimeError("configured weights file is missing")
             workspace.recover()
+            platform.store.prepare()
             if start_worker:
                 worker.start()
+                platform.start()
             try:
                 yield
             finally:
                 if start_worker:
+                    await anyio.to_thread.run_sync(platform.close)
                     await anyio.to_thread.run_sync(worker.close)
 
-    app = FastAPI(title="VisionFlow Workspace", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="VisionFlow", version=__version__, lifespan=lifespan)
+    platform = app.state.platform = install(app, settings, workspace, worker)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
     @app.middleware("http")
@@ -233,6 +269,18 @@ def create_app(settings: Settings, *, start_worker=True):
         if not path.is_file():
             raise Missing("poster is unavailable")
         return FileResponse(path, media_type="image/jpeg")
+
+    @app.get("/api/v1/assets/{key}/review.mp4")
+    async def review_copy(key: str):
+        """A plain browser-playable copy, so labels are made without seeing results."""
+        asset = workspace.asset(key)
+        if asset["kind"] != "video":
+            raise Missing("review copy is unavailable")
+        path = workspace.root / "assets" / (asset["id"]+".review.mp4")
+        async with copies_limit:
+            if not path.is_file():
+                await anyio.to_thread.run_sync(make_review_copy, workspace.asset_path(asset), path)
+        return FileResponse(path, media_type="video/mp4")
 
     def submit(payload, parent=None):
         config = payload.config

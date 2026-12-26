@@ -1,10 +1,8 @@
 """Isolated subprocess entry point for one recorded-video job."""
 from collections import Counter
 import csv
-import ctypes
 from contextlib import nullcontext
 import json
-import os
 from pathlib import Path
 import random
 import resource
@@ -16,12 +14,15 @@ from time import monotonic
 import cv2
 
 from . import __version__
+from .accuracy import SetupMonitor
 from .detection import RoiDetector, YoloX
 from .encoder import H264Encoder
 from .video import probe
 from .fingerprint import digest
+from .models import build_detector, build_relinker, read_profile
 from .nanodet import NanoDet
 from .pipeline import Config, process
+from .process import exit_with_parent
 from .workspace import ARTIFACTS, encode
 
 
@@ -131,6 +132,14 @@ def execute(request):
             if decoder_scale is not None:
                 raise ValueError("decoder scaling cannot be combined with an ROI")
             detector = RoiDetector(detector, tuple(backend["roi"]))
+    profile, runtime, relinker = request.get("profile"), None, None
+    if profile is not None and detector is None and weights is not None:
+        detector, runtime = build_detector(read_profile(profile | {"weights": str(weights)}))
+    if config.relink:
+        reid = (profile or {}).get("reid")
+        relinker = build_relinker(config.fps, Path(reid) if reid else None)
+    _, width, height, _ = probe(video)
+    monitor = SetupMonitor(config, width, height, input_size=(profile or {}).get("input_size", 640))
     model_loaded = monotonic()
     with (
         (directory / "profile_detail.jsonl").open("x") as detail,
@@ -147,11 +156,12 @@ def execute(request):
                          frame_sink=encoder, sink=sink, timing_sink=timings,
                          progress=progress, max_pixels=4096*2160,
                          decoder=request.get("decoder", "opencv"), decoder_scale=decoder_scale,
-                         track_sink=tracks)
+                         track_sink=tracks, relinker=relinker, observer=monitor.observe)
         processing_complete = monotonic()
         write_atomic(progress_path, dict(phase="finalizing", frames=result["frames"],
                                          events=result["events_count"]))
     output_closed = monotonic()
+    result["setup_warnings"], result["runtime"] = monitor.warnings(), runtime
     summary = {key: value for key, value in result.items() if key not in {"stages_ns", "events"}}
     summary.update(stage_report(directory / "profile.jsonl"),
                    counts=summarize_events(directory), wall_seconds=monotonic()-start,
@@ -179,12 +189,8 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     expected_parent = int(sys.argv[2])
-    if sys.platform == "linux":
-        libc = ctypes.CDLL(None, use_errno=True)
-        if libc.prctl(1, signal.SIGTERM, 0, 0, 0) != 0:
-            raise OSError(ctypes.get_errno(), "could not register worker death signal")
-        if os.getppid() != expected_parent:
-            return 2
+    if not exit_with_parent(expected_parent):
+        return 2
     request = json.loads(Path(sys.argv[1]).read_text())
     try:
         execute(request)

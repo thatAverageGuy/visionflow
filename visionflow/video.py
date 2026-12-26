@@ -14,18 +14,24 @@ class Detector(Protocol):
 
 
 class Motion:
-    def __init__(self, min_area: int = 30, warmup: int = 8):
+    """Background motion. Wide frames are analyzed at ``max_width`` to keep up live."""
+
+    def __init__(self, min_area: int = 30, warmup: int = 8, max_width: int = 640):
         self.model = cv2.createBackgroundSubtractorMOG2(
             history=100, varThreshold=16, detectShadows=False)
-        self.min_area, self.remaining = min_area, warmup
+        self.min_area, self.remaining, self.max_width = min_area, warmup, max_width
 
     def detect(self, image: ndarray) -> tuple[Detection, ...]:
+        scale = max(1.0, image.shape[1]/self.max_width)
+        if scale > 1:
+            image = cv2.resize(image, None, fx=1/scale, fy=1/scale, interpolation=cv2.INTER_AREA)
         mask = self.model.apply(image, learningRate=0.01)
         if self.remaining:
             self.remaining -= 1
             return ()
         count, _, stats, centers = cv2.connectedComponentsWithStats(mask)
-        return tuple(Detection(tuple(map(float, centers[i]))) for i in range(1, count)
+        # Pixel centres sit at +0.5, so scale around that to avoid a half-pixel shift.
+        return tuple(Detection(tuple(float((v+.5)*scale-.5) for v in centers[i])) for i in range(1, count)
                      if self.min_area <= stats[i, cv2.CC_STAT_AREA] < mask.size / 4)
 
 

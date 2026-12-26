@@ -23,6 +23,7 @@ class Worker:
     weights: Path | None
     max_frames: int = 216_000
     deadline: int = 3600
+    profile: dict | None = None
     stop: Event = field(default_factory=Event)
     wake: Event = field(default_factory=Event)
     thread: Thread | None = field(default=None, init=False)
@@ -80,6 +81,7 @@ class Worker:
                                cache=str(self.workspace.asset_path(cache)) if cache else None,
                                weights=str(weights) if weights else None, config=job["config"],
                                output=str(output), max_frames=self.max_frames, deadline=self.deadline,
+                               profile=self.profile if weights else None,
                                trajectories=job["config"]["method"] != "motion",
                                inputs={"video": asset["sha256"], "cache": cache and cache["sha256"],
                                        "weights": digest(weights) if weights else None})

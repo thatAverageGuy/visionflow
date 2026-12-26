@@ -37,7 +37,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             max_pixels: int | None = None, frame_sink: Callable[[ndarray], None] | None = None,
             detail_sink: TextIO | None = None, zone_sink: TextIO | None = None,
             decoder: str = "opencv", decoder_scale: tuple[int, int] | None = None,
-            track_sink: TextIO | None = None, relinker: Callable | None = None):
+            track_sink: TextIO | None = None, relinker: Callable | None = None,
+            observer: Callable | None = None):
     """Analyze a source; use sinks with collect=False for long-running jobs."""
     choices = sum(item is not None for item in (cache, weights, box_detector))
     if config.method == "motion" and choices:
@@ -87,6 +88,8 @@ def process(video: Path, config: Config, *, cache: Path | None = None,
             step = engine.step(index, stamp, image, replay=None if cached is None else
                                lambda: read_boxes(next(cached, None), index, stamp))
             counted = perf_counter_ns()
+            if observer is not None:
+                observer(step)
             sample, decision, observations = step.sample, step.decision, step.tracks
             events, zone_events, occupied = step.events, step.zone_events, step.occupancy
             detection_frames += sample

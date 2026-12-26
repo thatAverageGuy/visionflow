@@ -1,7 +1,9 @@
 """Launch the local workspace or inspect the reusable package."""
 import argparse
+from getpass import getpass
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -13,8 +15,10 @@ from .cache_cli import generate
 from .execute import execute
 from .fingerprint import digest
 from .metrics import assess
+from .models import RUNTIMES
 from .pipeline import Config
 from .sample import generate as generate_sample
+from .store import Store
 
 
 def main():
@@ -48,7 +52,41 @@ def main():
     serve.add_argument("--max-active", type=int, default=16)
     serve.add_argument("--max-frames", type=int, default=216_000)
     serve.add_argument("--timeout", type=int, default=3600, help="seconds per job")
+    serve.add_argument("--runtime", choices=RUNTIMES, default="auto",
+                       help="auto uses the GPU when it works and falls back to the CPU")
+    serve.add_argument("--input-size", type=int, default=640)
+    serve.add_argument("--threshold", type=float, default=.1)
+    serve.add_argument("--reid", type=Path, help="OSNet ONNX weights for keeping identities through occlusion")
+    serve.add_argument("--camera-host", action="append", default=[], metavar="HOST",
+                       help="address live cameras may be read from; repeat for several")
+    serve.add_argument("--alert-host", action="append", default=[], metavar="HOST",
+                       help="address alert messages may be sent to; repeat for several")
+    serve.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                       help="extra hostname browsers may use to reach this service")
+    user = tasks.add_parser("user", help="create or update a sign-in; any user makes sign-in required")
+    user.add_argument("name")
+    user.add_argument("--role", choices=("admin", "viewer"), default="admin")
+    user.add_argument("--workspace", type=Path, default=Path("local/workspace"))
+    console = tasks.add_parser("console", help="run the optional management console beside the service")
+    console.add_argument("--service", default="http://127.0.0.1:8000", help="address of the running service")
+    console.add_argument("--port", type=int, choices=range(1, 65536), default=8100, metavar="PORT")
+    console.add_argument("--listen", default="127.0.0.1")
     args = parser.parse_args()
+    if args.command == "user":
+        store = Store(args.workspace)
+        store.prepare()
+        # Piped input supports provisioning; a terminal never echoes the password.
+        password = getpass("Password: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
+        try:
+            store.set_user(args.name, password, args.role)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(f"Saved {args.role} {args.name}. Sign-in is now required.")
+        return
+    if args.command == "console":
+        from .console import create_console
+        uvicorn.run(create_console(args.service), host=args.listen, port=args.port)
+        return
     if args.command == "analyze":
         if args.output.exists():
             parser.error("analysis destination already exists")
@@ -84,8 +122,17 @@ def main():
         return
     if min(args.max_upload_mib, args.max_active, args.max_frames, args.timeout) < 1:
         parser.error("resource limits must be positive")
+    if args.listen != "127.0.0.1":
+        store = Store(args.workspace)
+        store.prepare()
+        if not store.has_users():
+            parser.error("create a sign-in with 'visionflow user NAME' before listening beyond this machine")
     settings = Settings(args.workspace, args.weights.resolve() if args.weights else None,
-                        args.max_upload_mib*1024**2, args.max_active, args.max_frames, args.timeout)
+                        args.max_upload_mib*1024**2, args.max_active, args.max_frames, args.timeout,
+                        allowed_hosts=("127.0.0.1", "localhost", "[::1]", *args.allow_host),
+                        camera_hosts=tuple(args.camera_host), alert_hosts=tuple(args.alert_host), runtime=args.runtime,
+                        input_size=args.input_size, threshold=args.threshold,
+                        reid=args.reid.resolve() if args.reid else None)
     uvicorn.run(create_app(settings), host=args.listen, port=args.port)
 
 

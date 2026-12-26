@@ -35,6 +35,12 @@ class ModelProfile:
             raise ValueError("invalid model confidence threshold")
 
 
+def read_profile(record: dict) -> ModelProfile:
+    """Rebuild a profile from the JSON sent to a worker process."""
+    return ModelProfile(**record | {"weights": Path(record["weights"]),
+                                    "reid": Path(record["reid"]) if record.get("reid") else None})
+
+
 def build_detector(profile: ModelProfile):
     """Return (detector, runtime actually used)."""
     def build(runtime):
