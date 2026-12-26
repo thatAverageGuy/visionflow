@@ -11,8 +11,8 @@ once for contradictory labels before scoring that clip) and
 | --- | --- | --- |
 | 1. One engine | Same clip gives identical events live and recorded | Pass |
 | 1. One engine | One model setup meets the accuracy mark on both unseen vehicle clips | **Fail**: one of two clips |
-| 1. One engine | The same setup meets the speed target on the graphics card | **Fail**: main model, 0 of 3 runs |
-| 2. Live cameras | Two 720p cameras, 25 FPS, 99% processed, p95 commit 300 ms, reconnect 5 s, no saved event lost | Pass with motion detection. With the neural detector: small model passes 3 of 3, main model **fails** 3 of 3 |
+| 1. One engine | The same setup meets the speed target on the graphics card | Main model **failed** 0 of 3 with the machine busy, passed 3 of 3 on a quieter machine |
+| 2. Live cameras | Two 720p cameras, 25 FPS, 99% processed, p95 commit 300 ms, reconnect 5 s, no saved event lost | Pass with motion detection. With the neural detector: small model passes 3 of 3, main model **failed** 3 of 3 busy, passed 3 of 3 quieter |
 | 3. Rules | Every kind finds 80% of expected alerts and is silent in 90% of quiet places | **Fail**: two of five kinds pass |
 | 3. Rules | Every alert opens its evidence | Pass: 14 of 14 in one live session |
 | 4. Accuracy reports | Report matches the evaluation tools | Pass: 41 of 41 stored runs |
@@ -115,6 +115,24 @@ speed only. The main model decides. Values are camera 1, camera 2.
   after the last run), so the main model's spread, 15 to 22 FPS, may include
   competing processor load. The graphics card was 25 to 35% busy at the median,
   which suggests it is not the limit. Neither point was isolated.
+
+### Repeat on a quieter machine
+
+After the failures above, one diagnostic run (`dev-quiet-1`, passed) and three
+more runs of the main model under the same frozen conditions, same day, same code.
+
+| Run | FPS | Processed | p95 commit ms | Reconnect | Restart | Saved events lost | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| quiet-1 | 24.86, 24.85 | 99.4%, 99.4% | 208, 213 | 2.06 s | 6.60 s | 0 of 781 | Pass |
+| quiet-2 | 24.92, 24.87 | 99.5%, 99.3% | 185, 216 | 2.07 s | 5.90 s | 0 of 791 | Pass |
+| quiet-3 | 25.00, 25.00 | 100%, 100% | 148, 134 | 2.04 s | 5.96 s | 0 of 768 | Pass |
+
+- Both sets stand. The main model meets the gate on a lightly loaded machine and
+  misses it, badly, when other programs compete. The margin is small: analysis of
+  one frame costs about 28 ms of the 40 ms available with two cameras.
+- The guard logs show no other process on the graphics card during the three
+  failed runs, so processor competition is the likely cause. It was not isolated.
+  Capacity on this laptop assumes the processor is mostly free.
 
 ## Accuracy reports
 
