@@ -5,6 +5,7 @@ actual alerts from the same rule engine running on the system's own output.
 """
 import argparse
 from collections import Counter, defaultdict
+import configparser
 import json
 from pathlib import Path
 
@@ -23,8 +24,32 @@ from visionflow.models import ModelProfile, build_detector
 from visionflow.rules import Rule, RuleEngine
 
 
+def load_svmot(clip: Path):
+    """SVMOT: MOT rows for every vehicle class, scored inside the region mask."""
+    info = configparser.ConfigParser()
+    info.read(clip / "seqinfo.ini")
+    images = sorted((clip / "img").glob("*.jpg"))
+    if len(images) != int(info["Sequence"]["seqLength"]):
+        raise ValueError(f"{clip.name} is incomplete")
+    mask = cv2.imread(str(clip / "roi_mask.png"), cv2.IMREAD_GRAYSCALE)
+    labels = defaultdict(list)
+    for line in (clip / "gt" / "gt.txt").read_text().splitlines():
+        frame, ident, x, y, w, h = (int(float(v)) for v in line.split(",")[:6])
+        if inside(mask, x, y, w, h):
+            labels[frame-1].append((ident, (x, y, x+w, y+h)))
+    return (lambda: (cv2.imread(str(p)) for p in images)), float(info["Sequence"]["frameRate"]), dict(labels)
+
+
+def inside(mask, x, y, w, h):
+    row = min(mask.shape[0]-1, max(0, int(y+h)))
+    column = min(mask.shape[1]-1, max(0, int(x+w/2)))
+    return bool(mask[row, column])
+
+
 def load(clip: Path):
     """Return (frame reader, fps, labels by zero-based frame index)."""
+    if (clip / "roi_mask.png").exists():
+        return load_svmot(clip)
     if (clip / "gt").is_dir():
         images, fps, labels = load_sequence(clip)
         return (lambda: (cv2.imread(str(p)) for p in images)), fps, {f-1: r for f, r in labels.items()}
@@ -60,9 +85,10 @@ def main():
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--runtime", default="opencv")
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--protocol", type=Path, default=Path("qualification/rules-frozen.json"))
     args = parser.parse_args()
     cv2.setNumThreads(args.threads)
-    frozen = json.loads(Path("qualification/rules-frozen.json").read_text())
+    frozen = json.loads(args.protocol.read_text())
     setup, name = frozen["setup"], args.clip.name
     vehicles = frozen["clips"][name] == "vehicles"
     read, fps, labels = load(args.clip)
@@ -92,6 +118,9 @@ def main():
                  for b in detector.detect(image)] for image in read()]
         cache.write_text(json.dumps(rows))
     boxes = [tuple(Box(*row) for row in rows) for rows in json.loads(cache.read_text())]
+    if (args.clip / "roi_mask.png").exists():
+        mask = cv2.imread(str(args.clip / "roi_mask.png"), cv2.IMREAD_GRAYSCALE)
+        boxes = [tuple(b for b in rows if inside(mask, b.x, b.y, b.width, b.height)) for rows in boxes]
     engine, system = Engine(config, lambda image: ()), RuleEngine(rules, config)
     truth, counter = RuleEngine(rules, config), Lines(name, engine.counter.lines)
     actual, expected = defaultdict(list), defaultdict(list)

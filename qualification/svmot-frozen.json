@@ -1,0 +1,51 @@
+{
+ "schema": "visionflow.rule-protocol/v2",
+ "frozen_at": "2026-12-26",
+ "frozen_before_any_system_output": true,
+ "idea": "Run the same rule engine on human-labelled tracks (expected alerts) and on system tracks (actual alerts), then match them.",
+ "clips": {
+  "seq_01_evening": "vehicles",
+  "seq_04_morning": "vehicles",
+  "seq_13_evening": "vehicles",
+  "seq_17_evening": "vehicles",
+  "seq_22_morning": "vehicles",
+  "seq_26_evening": "vehicles"
+ },
+ "setup": {
+  "weights": "yolox-fp32.onnx",
+  "input_size": 640,
+  "threshold": 0.1,
+  "method": "bytetrack",
+  "anchor": "bottom",
+  "confirm_crossing": 3
+ },
+ "places": "3x3 grid of equal areas covering the picture; centre horizontal and vertical lines, both directions",
+ "rules": {
+  "restricted_area": {},
+  "loitering": {
+   "seconds": 5
+  },
+  "stopped": {
+   "seconds": 3
+  },
+  "occupancy_limit": {
+   "limit": 2
+  },
+  "wrong_way": {}
+ },
+ "cooldown_s": 0,
+ "match": "same rule and place, one to one, within 2.0 s",
+ "quiet_cell": "a rule and place where the labels produce no alert",
+ "pass": "each rule kind finds at least 80% of expected alerts and stays silent in at least 90% of quiet cells",
+ "limits": [
+  "Vehicles only. No people, and motorcycles may be rare.",
+  "25 to 40 s per sequence, so intervals are wide.",
+  "Alerts come from the same rule engine on labelled tracks, not from a person judging incidents."
+ ],
+ "data": {
+  "source": "SVMOT, Zenodo 19468203",
+  "licence": "CC BY-NC 4.0 (research and showcase only)"
+ },
+ "split": "The authors' scene split. Scenes 1-4 (seq_01, 04, 13, 17) are for development. Scenes 5-6 are held out: seq_22 and seq_26, chosen by number before download, not fetched until the change is frozen.",
+ "region": "labels and detections count only where the box's bottom centre is inside the sequence's roi_mask"
+}
