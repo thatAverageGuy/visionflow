@@ -61,7 +61,7 @@ DEMO_PASSWORD=$(od -An -N9 -tx1 /dev/urandom | tr -d ' \n')
 export DEMO_PASSWORD
 compose down >/dev/null 2>&1 || true
 printf '%s\n' "$DEMO_PASSWORD" | compose run --rm --no-deps -T visionflow user admin --workspace /data >/dev/null
-compose up -d --wait visionflow
+compose up -d visionflow
 compose up -d console
 compose exec -T -e DEMO_PASSWORD visionflow python - < deploy/setup_demo.py
 echo "Console: http://127.0.0.1:${CONSOLE_PORT:-8100}  name: admin  password: $DEMO_PASSWORD"
