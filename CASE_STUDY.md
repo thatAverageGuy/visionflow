@@ -157,3 +157,16 @@ is limited by footage, not by tooling.
   of 26. Two deployment rules came out of this: a counting line must cross the
   near walking area, not the horizon, and a wide deadband breaks counting at
   low frame rates. See [MOT-EVAL.md](qualification/MOT-EVAL.md).
+
+## From toolkit to platform (2026-12-26)
+
+VisionFlow now manages live cameras, raises alerts with video evidence, and
+measures its own accuracy per camera. An optional console sits in front of the
+service. Recorded and live video share one engine.
+
+First results against human vehicle labels: on a quiet US junction it found 17
+of 18 crossings with 21 reported. On a busy Hanoi junction it found 22 of 23
+but reported 29, below the 80% mark set beforehand. Most extras came from
+motorcycles waiting on the counting line. Two of five alert rules passed their
+test, and the other three start paused. The neural detector has not yet been
+run live. See [PLATFORM-EVAL.md](qualification/PLATFORM-EVAL.md).

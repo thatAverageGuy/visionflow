@@ -1,6 +1,8 @@
 # VisionFlow production qualification
 
-The local recorded-video workspace is the supported operating surface.
+Updated 2026-12-26. The recorded-video workspace and the live platform
+([PLATFORM.md](../PLATFORM.md)) are the operating surfaces. Current platform
+measurements are in [PLATFORM-EVAL.md](PLATFORM-EVAL.md).
 The experimental CPU and RTSP paths are available for evaluation. No deployment
 profile has passed the full accuracy, performance and operational gates in
 [protocol v1](PROTOCOL.md).
@@ -9,9 +11,9 @@ profile has passed the full accuracy, performance and operational gates in
 | --- | --- | --- |
 | Recorded | Preserve all decodable frames at native cadence. Publish reproducible artifacts and survive worker restart. | The workspace wheel and container previously passed recorded-job checks. New zone, event and fault tests passed. Native-cadence quality across independent cameras is open. |
 | CPU edge | At least 10 effective FPS at 480p, with a 15 FPS stretch, p95 event delay at most 500 ms and RSS at most 1 GiB. | YOLOX Tiny achieved 4.74 FPS on the 480×270 Ottawa derivative. The faster NanoDet development point emitted four false events across three labels. No candidate passed both gates. |
-| Live single camera | 25 FPS at 720p, at least 99% of source frames processed, receipt-to-commit p95 at most 300 ms, reconnect within 5 s. | The local MOG2/RTSP fault fixture recovered in 3.24 s. The neural live latency, native-resolution frame retention and whole-camera latency targets remain open. |
-| Concurrent live cameras | Two independent streams meeting the single-camera targets. Four-stream capacity probe after that. | Two isolated processes exercised the same SQLite journal. One stream stayed active while the other reconnected. Both queues dropped frames. Sustained capacity remains open. |
-| GPU | 30 FPS at 720p with independent accuracy verification. | Hardware safety clearance is pending. No GPU experiment ran. |
+| Live single camera | 25 FPS at 720p, at least 99% of source frames processed, receipt-to-commit p95 at most 300 ms, reconnect within 5 s. | With motion detection, all four targets passed on simulated 720p cameras on 2026-12-26. With the neural detector they are still open, because the graphics card was in use. |
+| Concurrent live cameras | Two independent streams meeting the single-camera targets. Four-stream capacity probe after that. | Two motion-detection cameras passed: 100% of frames processed, 25 FPS, p95 commit under 95 ms, and no saved event lost after a kill. Longer runs and the neural detector remain open. |
+| GPU | 30 FPS at 720p with independent accuracy verification. | Speed was measured on 2026-12-17 and 18: original model 46.6 FPS on one stream, Tiny 145–152 FPS over four ([GPU-PIPELINE.md](GPU-PIPELINE.md)). Independent accuracy verification is open. |
 
 ## Application requirements
 

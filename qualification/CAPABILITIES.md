@@ -9,6 +9,10 @@ has not happened.
 
 | Capability | Status | Evidence | Limits |
 | --- | --- | --- | --- |
+| Managed live cameras: setup, supervision, live view, retention | Implemented (2026-12-26) | Two simulated 720p cameras passed every gate with motion detection ([PLATFORM-EVAL.md](PLATFORM-EVAL.md)) | Not yet run live with the neural detector or a physical camera |
+| Alert rules with evidence clips, webhook and MQTT | Implemented (2026-12-26) | Unit tests, plus labelled footage ([PLATFORM-EVAL.md](PLATFORM-EVAL.md)) | MQTT tested against a stand-in broker only |
+| Accuracy report per camera | Implemented (2026-12-26) | Agrees with the evaluation tools on 41 of 41 stored runs | Its "too small at the line" check missed both horizon lines; the "tracks break at the line" check caught them |
+| Vehicle line counting against labels | Measured (2026-12-26) | One clip passed and one failed the frozen test ([PLATFORM-EVAL.md](PLATFORM-EVAL.md)) | Two clips, 41 crossings in total |
 | Directional line counting, per class | Implemented | Ottawa 7/7 against AI-reviewed labels over the full 20 s ([AI-REVIEW.md](AI-REVIEW.md)) | AI review, not human; one previously exposed clip; centre anchor runs 0.24–0.68 s later than bottom-centre labels |
 | Gate-based net occupancy | Implemented | Unit tests; Sama occupancy check ([SAMA.md](SAMA.md)) | Needs entry direction on every gate and a trusted start count |
 | Polygon zones: enter, exit, dwell, live occupancy | Implemented | Tokyo crosswalk run below | Dense crowds produce chatter; see below |

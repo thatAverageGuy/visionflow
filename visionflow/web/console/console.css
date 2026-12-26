@@ -101,6 +101,7 @@ form, .form { display: grid; gap: 16px; }
 .item .title strong { font-size: 17px; }
 .empty { background: var(--sheet); border-radius: 6px; padding: 44px 28px; display: grid; justify-items: start; gap: 10px; }
 .notice { border-left: 5px solid var(--marking); background: var(--sheet); padding: 12px 16px; margin-bottom: 14px; }
+.sheet .notice { padding: 2px 0 2px 12px; margin: 0; }
 .notice.bad { border-color: var(--bad); }
 .stage { position: relative; background: var(--asphalt); touch-action: none; }
 .stage img { display: block; width: 100%; }

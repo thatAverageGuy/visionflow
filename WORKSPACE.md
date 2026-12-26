@@ -2,7 +2,8 @@
 
 VisionFlow processes recorded video locally, stores repeatable run records,
 and puts detections, crossing events, and reviewer decisions in one workflow.
-The workspace supports one operator and one processing worker at a time.
+It runs one recorded job at a time. Live cameras, alerts, sign-in and the
+optional console are described in the [platform guide](PLATFORM.md).
 Each job can have its own source camera, gate geometry, effective frame rate,
 class selection, tracking method, and starting occupancy.
 
@@ -52,14 +53,18 @@ For an isolated container, publish only on host loopback:
 ```sh
 docker build -t visionflow-workspace:local .
 docker volume create visionflow-data
+docker run --rm -it -v visionflow-data:/data visionflow-workspace:local \
+    user owner --workspace /data
 docker run --rm -p 127.0.0.1:8000:8000 \
     -v visionflow-data:/data visionflow-workspace:local
 ```
 
-Container weights can be mounted read-only and supplied after the image name
-with `--weights /models/model.onnx`. The container runs as UID 10001.
-Keep the workspace local to a trusted machine. The API currently uses
-loopback and same-origin controls and has no multi-user authentication.
+The first run creates a sign-in. The service refuses to listen beyond its own
+machine, which includes the container boundary, until one exists. To add
+options, repeat the default command after the image name, for example
+`serve --listen 0.0.0.0 --workspace /data --weights /models/model.onnx`, with
+the weights mounted read-only. The container runs as UID 10001. There is no
+TLS, so keep it on a trusted network or behind a TLS proxy.
 
 ## Architecture
 
@@ -160,6 +165,5 @@ processing. Lost identity, camera motion, occlusion, atypical object classes,
 and variable timestamps can reduce reliability. Relative occupancy assumes
 complete gate coverage and a known initial count. Use VFR source time for
 evaluation and event exports, and encoded frame position for video seeking.
-The package supports recorded sources, offline caching, and local review.
-Live ingest, authentication, and multi-worker orchestration require a
-separate deployment scope.
+The recorded worker handles one job at a time. For live cameras and sign-in see
+the [platform guide](PLATFORM.md).

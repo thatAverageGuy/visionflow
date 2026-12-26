@@ -1,8 +1,13 @@
 # VisionFlow
 
-VisionFlow is a local recorded-video analytics workspace and Python toolkit.
-It provides persistent jobs, gate editing, annotated playback, event review,
-run comparison, and reproducible export. Start with [VisionFlow Workspace](WORKSPACE.md).
+VisionFlow is a self-hosted video analytics platform for fixed cameras. It
+counts people and vehicles, raises alerts, keeps a video clip as evidence for
+each one, and measures its own accuracy on each camera.
+
+- [Platform guide](PLATFORM.md): live cameras, alert rules, accuracy reports and
+  the optional console.
+- [Measured results](qualification/PLATFORM-EVAL.md), including what failed.
+- [Recorded-video workspace](WORKSPACE.md): jobs, review, comparison and export.
 
 ## Engineering fixtures
 

@@ -12,6 +12,10 @@ const states = {online: ["good", "Live"], starting: ["warn", "Starting"], connec
   off: ["", "Off"], stopped: ["", "Off"], "needs setup": ["warn", "Needs a line or area"]};
 const kinds = {restricted_area: "Restricted area", loitering: "Staying too long", wrong_way: "Wrong way",
   stopped: "Stopped object", occupancy_limit: "Too many inside"};
+// These kinds failed the frozen test in qualification/PLATFORM-EVAL.md, so new ones start paused.
+const unproven = {restricted_area: "It caught nearly every intrusion in testing but also raised many false alerts.",
+  wrong_way: "It caught most crossings in testing but also raised many false alerts.",
+  stopped: "It missed about one in five stopped objects in testing."};
 export const admin = () => session.role === "admin";
 
 function stateTag(status) {
@@ -248,7 +252,10 @@ function rulesTab(body, camera) {
   const rows = {zone: h("label", {}, "Area", zone), way: h("label", {}, "Direction that should alert", way),
     seconds: h("label", {}, "Seconds before alerting", seconds), limit: h("label", {}, "Alert above this many", limit),
     times: h("div", {class: "form"}, h("div", {class: "pair"}, h("label", {}, "From", from), h("label", {}, "To", to)), h("div", {class: "days"}, ...days))};
+  const caution = h("div", {class: "notice"});
   const adjust = () => {
+    caution.hidden = !unproven[kind.value];
+    caution.textContent = `${unproven[kind.value]} It will be added paused. Resume it when you're ready to check its alerts.`;
     rows.zone.hidden = kind.value === "wrong_way"; rows.way.hidden = kind.value !== "wrong_way";
     rows.seconds.hidden = !["loitering", "stopped", "occupancy_limit"].includes(kind.value);
     rows.limit.hidden = kind.value !== "occupancy_limit"; rows.times.hidden = !timed.checked;
@@ -256,14 +263,14 @@ function rulesTab(body, camera) {
   kind.onchange = timed.onchange = adjust; adjust(); render();
   const form = h("form", {class: "sheet", onsubmit: async event => {
     event.preventDefault();
-    const rule = {id: crypto.randomUUID().replaceAll("-", ""), name: name.value.trim(), kind: kind.value, cooldown_s: cool.valueAsNumber};
+    const rule = {id: crypto.randomUUID().replaceAll("-", ""), name: name.value.trim(), kind: kind.value, cooldown_s: cool.valueAsNumber, enabled: !unproven[kind.value]};
     if (kind.value === "wrong_way") [rule.gate, rule.direction] = JSON.parse(way.value); else rule.zone = zone.value;
     if (!rows.seconds.hidden) rule.seconds = seconds.valueAsNumber;
     if (!rows.limit.hidden) rule.limit = limit.valueAsNumber;
     if (timed.checked) rule.schedule = {start: from.value, end: to.value, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       days: days.map(d => d.firstChild).filter(b => b.checked).map(b => Number(b.value))};
-    try { await save([...camera.rules, rule], "Rule added"); name.value = ""; } catch (error) { say(error.message, true); }
-  }}, h("h2", {}, "Add a rule"), h("label", {}, "Name", name), h("label", {}, "Alert on", kind), rows.zone, rows.way, rows.limit, rows.seconds,
+    try { await save([...camera.rules, rule], rule.enabled ? "Rule added" : "Rule added, paused"); name.value = ""; } catch (error) { say(error.message, true); }
+  }}, h("h2", {}, "Add a rule"), h("label", {}, "Name", name), h("label", {}, "Alert on", kind), caution, rows.zone, rows.way, rows.limit, rows.seconds,
     h("label", {class: "check"}, timed, "Only at certain times"), rows.times,
     h("label", {}, "Quiet time after an alert, in seconds", cool, h("small", {}, "Further alerts in this time are counted, not sent.")),
     h("div", {}, h("button", {class: "button main"}, "Add rule")));

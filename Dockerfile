@@ -11,4 +11,6 @@ USER visionflow
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
-ENTRYPOINT ["visionflow", "serve", "--listen", "0.0.0.0", "--workspace", "/data"]
+# Listening beyond the container needs a sign-in, so run "user NAME --workspace /data" once first.
+ENTRYPOINT ["visionflow"]
+CMD ["serve", "--listen", "0.0.0.0", "--workspace", "/data"]
