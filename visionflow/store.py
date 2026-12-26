@@ -14,6 +14,8 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
+import numpy as np
+
 from .delivery import DeliveryQueue, Destination
 from .outbox import EventOutbox
 from .workspace import Conflict, Missing, encode
@@ -40,6 +42,17 @@ CREATE TABLE IF NOT EXISTS clips (
     state TEXT NOT NULL CHECK(state IN ('recording','ready','interrupted'))
 );
 CREATE INDEX IF NOT EXISTS clips_lookup ON clips(camera, epoch, start);
+CREATE TABLE IF NOT EXISTS objects (
+    id TEXT PRIMARY KEY, camera TEXT NOT NULL, epoch INTEGER NOT NULL, track INTEGER NOT NULL,
+    category INTEGER NOT NULL, first REAL NOT NULL, last REAL NOT NULL,
+    first_wall REAL NOT NULL, last_wall REAL NOT NULL, places TEXT NOT NULL,
+    thumb INTEGER NOT NULL, embedding BLOB
+);
+CREATE INDEX IF NOT EXISTS objects_time ON objects(camera, first_wall);
+CREATE INDEX IF NOT EXISTS objects_track ON objects(camera, epoch, track);
+CREATE TABLE IF NOT EXISTS heat (
+    camera TEXT NOT NULL, hour INTEGER NOT NULL, cells BLOB NOT NULL, PRIMARY KEY(camera, hour)
+);
 CREATE TABLE IF NOT EXISTS users (
     name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('admin','viewer')),
     salt BLOB NOT NULL, hash BLOB NOT NULL, created REAL NOT NULL
@@ -156,6 +169,8 @@ class Store:
                 raise Missing("camera does not exist")
             db.execute("DELETE FROM alerts WHERE camera=?", (key,))
             db.execute("DELETE FROM clips WHERE camera=?", (key,))
+            db.execute("DELETE FROM objects WHERE camera=?", (key,))
+            db.execute("DELETE FROM heat WHERE camera=?", (key,))
             db.execute("DELETE FROM outbox WHERE stream=? AND cursor<(SELECT MAX(cursor) FROM outbox)", (key,))
 
     def set_status(self, key, state, detail):
@@ -293,6 +308,121 @@ class Store:
                 db.execute("DELETE FROM alerts WHERE camera=? AND wall<?", (cam["id"], cutoff))
             db.executemany("DELETE FROM clips WHERE id=?", [(key,) for _, key in stale])
             db.execute("DELETE FROM sessions WHERE expires<?", (now,))
+        return stale
+
+    # Search ------------------------------------------------------------------
+    def save_object(self, camera, record):
+        with closing(self.connect(durable=False)) as db:
+            db.execute("""INSERT INTO objects (id,camera,epoch,track,category,first,last,first_wall,last_wall,
+                    places,thumb) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET category=excluded.category,last=excluded.last,
+                    last_wall=excluded.last_wall,places=excluded.places,thumb=excluded.thumb""",
+                       (record["id"], camera, record["epoch"], record["track"], record["category"],
+                        record["first"], record["last"], record["first_wall"], record["last_wall"],
+                        encode(record["places"]), record["thumb"]))
+
+    def add_heat(self, camera, hour, cells):
+        """Add to an hour's grid of where objects stood."""
+        with self.transaction() as db:
+            row = db.execute("SELECT cells FROM heat WHERE camera=? AND hour=?", (camera, hour)).fetchone()
+            if row is not None:
+                cells = cells+np.frombuffer(row["cells"], np.uint32).reshape(cells.shape)
+            db.execute("INSERT OR REPLACE INTO heat VALUES (?,?,?)",
+                       (camera, hour, cells.astype(np.uint32).tobytes()))
+
+    def heatmap(self, camera, since, until, shape):
+        total = np.zeros(shape, np.int64)
+        for row in self.rows("SELECT cells FROM heat WHERE camera=? AND hour>=? AND hour<=?",
+                             camera, int(since//3600), int(until//3600)):
+            total += np.frombuffer(row["cells"], np.uint32).reshape(shape)
+        return total
+
+    def search_events(self, *, camera=None, kind=None, place=None, categories=None, direction=None,
+                      since=None, until=None, before=None, limit=50):
+        """Stored events matching every given filter, newest first.
+
+        Area events carry no object class, so it comes from the object's record.
+        """
+        query = """SELECT * FROM (
+            SELECT e.cursor, e.stream AS camera, e.epoch, e.committed AS wall, e.payload,
+                COALESCE(json_extract(e.payload,'$.kind'), 'crossing') AS kind,
+                COALESCE(json_extract(e.payload,'$.line'), json_extract(e.payload,'$.zone')) AS place,
+                json_extract(e.payload,'$.direction') AS direction, o.id AS object, o.thumb,
+                COALESCE(json_extract(e.payload,'$.category'), o.category) AS category
+            FROM outbox e LEFT JOIN objects o ON o.id=(
+                SELECT id FROM objects WHERE camera=e.stream AND epoch=e.epoch
+                    AND track=json_extract(e.payload,'$.track')
+                    AND json_extract(e.payload,'$.time') BETWEEN first-1 AND last+3
+                ORDER BY first DESC LIMIT 1)
+            WHERE (:camera IS NULL OR e.stream=:camera) AND (:since IS NULL OR e.committed>=:since)
+                AND (:until IS NULL OR e.committed<:until) AND (:before IS NULL OR e.cursor<:before)
+            ) WHERE (:kind IS NULL OR kind=:kind) AND (:place IS NULL OR place=:place)
+                AND (:direction IS NULL OR direction=:direction)"""
+        values = dict(camera=camera, kind=kind, place=place, direction=direction, since=since,
+                      until=until, before=before, limit=limit)
+        if categories:
+            names = [f"c{i}" for i in range(len(categories))]
+            query += f" AND category IN ({','.join(':'+n for n in names)})"
+            values |= dict(zip(names, categories))
+        with closing(self.connect()) as db:
+            rows = [dict(r) for r in db.execute(query+" ORDER BY cursor DESC LIMIT :limit", values)]
+        for row in rows:
+            row["event"] = json.loads(row.pop("payload"))
+            row["clip"] = self.clip_for(row["camera"], row["epoch"], row["event"]["time"])
+        return rows
+
+    def objects(self, *, camera=None, place=None, categories=None, since=None, until=None, before=None,
+                limit=50, key=None, with_embedding=False):
+        """Objects in view at any moment of the time window, newest first."""
+        query = f"""SELECT rowid AS cursor, id, camera, category, first_wall, last_wall, places, thumb
+            {", embedding" if with_embedding else ""} FROM objects WHERE (:camera IS NULL OR camera=:camera)
+            AND (:since IS NULL OR last_wall>=:since) AND (:until IS NULL OR first_wall<:until)
+            AND (:before IS NULL OR rowid<:before) AND (:key IS NULL OR id=:key)
+            AND (:place IS NULL OR EXISTS (SELECT 1 FROM json_each(places) WHERE value=:place))"""
+        values = dict(camera=camera, place=place, since=since, until=until, before=before, key=key, limit=limit)
+        if categories:
+            names = [f"c{i}" for i in range(len(categories))]
+            query += f" AND category IN ({','.join(':'+n for n in names)})"
+            values |= dict(zip(names, categories))
+        if with_embedding:
+            query += " AND embedding IS NOT NULL"
+        with closing(self.connect()) as db:
+            rows = [dict(r) for r in db.execute(query+" ORDER BY rowid DESC LIMIT :limit", values)]
+        for row in rows:
+            row["places"], row["thumb"] = json.loads(row["places"]), bool(row["thumb"])
+        return rows
+
+    def trends(self, camera, since, shift=0):
+        """Objects first seen per local day, hour of day and class."""
+        return self.rows("""SELECT CAST((first_wall+?)/86400 AS INTEGER)*86400-? AS day,
+                CAST((first_wall+?)/3600 AS INTEGER)%24 AS hour, category, COUNT(*) AS count
+            FROM objects WHERE camera=? AND first_wall>=? GROUP BY 1,2,3 ORDER BY 1,2,3""",
+                         shift, shift, shift, camera, since)
+
+    def unindexed(self, limit=32):
+        """Objects with a picture but no search vector, once they have left view."""
+        return self.rows("""SELECT id,camera FROM objects WHERE thumb=1 AND embedding IS NULL
+            AND last_wall<? LIMIT ?""", time()-5, limit)
+
+    def set_embedding(self, key, vector):
+        """An empty vector marks a picture that cannot be read."""
+        with closing(self.connect()) as db:
+            db.execute("UPDATE objects SET embedding=? WHERE id=? AND thumb=1", (vector, key))
+
+    def expire_objects(self, now=None):
+        """Records follow event retention; pictures follow the shorter evidence retention."""
+        now = now or time()
+        stale = []
+        with self.transaction() as db:
+            for cam in db.execute("SELECT id,event_days,evidence_days FROM cameras").fetchall():
+                records, pictures = now-cam["event_days"]*86400, now-cam["evidence_days"]*86400
+                stale += [(cam["id"], row["id"]) for row in db.execute(
+                    "SELECT id FROM objects WHERE camera=? AND thumb=1 AND (last_wall<? OR last_wall<?)",
+                    (cam["id"], records, pictures))]
+                db.execute("DELETE FROM objects WHERE camera=? AND last_wall<?", (cam["id"], records))
+                db.execute("DELETE FROM heat WHERE camera=? AND hour<?", (cam["id"], int(records//3600)))
+                db.execute("UPDATE objects SET thumb=0,embedding=NULL WHERE camera=? AND last_wall<?",
+                           (cam["id"], pictures))
         return stale
 
     # Accuracy ----------------------------------------------------------------

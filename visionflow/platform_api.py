@@ -18,9 +18,11 @@ from .config import Config
 from .delivery import DeliveryError, Destination, Dispatcher, check_destination
 from .fingerprint import digest
 from .live import check_source
+from .objects import GRID_HEIGHT, GRID_WIDTH
 from .rules import Rule, check_rules
 from .store import SESSION_SECONDS, Store
 from .supervisor import Supervisor, request_once
+from .textsearch import Indexer, TextSearch, rank
 from .workspace import Conflict, Missing
 
 COOKIE = "visionflow_session"
@@ -121,17 +123,23 @@ def check_geometry(config, width, height):
 class Platform:
     """Background services that run beside the API."""
 
-    def __init__(self, store, supervisor, alert_hosts):
+    def __init__(self, store, supervisor, alert_hosts, search=None):
         self.store, self.supervisor, self.alert_hosts = store, supervisor, alert_hosts
-        self.dispatcher = None
+        self.dispatcher = self.indexer = None
+        self.search = search
 
     def start(self):
         self.supervisor.start()
         self.dispatcher = Dispatcher(self.store.deliveries, self.store.destination, self.alert_hosts)
         self.dispatcher.start()
+        if self.search is not None:
+            self.indexer = Indexer(self.store, self.search, self.store.root / "cameras")
+            self.indexer.start()
 
     def close(self):
         self.supervisor.close()
+        if self.indexer is not None:
+            self.indexer.close()
         if self.dispatcher is not None:
             self.dispatcher.close()
 
@@ -143,6 +151,7 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
     throttle = Throttle()
     probes = anyio.CapacityLimiter(2)
     directory = store.root / "cameras"
+    search = TextSearch(settings.search_model) if settings.search_model else None
 
     @app.middleware("http")
     async def access(request: Request, call_next):
@@ -166,7 +175,8 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         user = store.session(request.cookies.get(COOKIE, "")) if required else None
         return {"sign_in_required": required, "user": user,
                 "role": user["role"] if user else None if required else "admin",
-                "camera_hosts": list(settings.camera_hosts), "detector": model is not None}
+                "camera_hosts": list(settings.camera_hosts), "detector": model is not None,
+                "text_search": search is not None}
 
     @app.post("/api/v1/session")
     def sign_in(payload: SignIn, request: Request):
@@ -305,6 +315,59 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         store.camera(key)
         return store.recent_events(key, before, limit)
 
+    # Search and trends. Times are Unix seconds.
+    Moment = Annotated[float | None, Query(ge=0, le=1e11, allow_inf_nan=False)]
+    Classes = Annotated[list[int] | None, Query(max_length=10)]
+    Text = Annotated[str | None, Query(max_length=100)]
+
+    @app.get("/api/v1/search/events")
+    def search_events(camera: Text = None, kind: Literal["crossing", "enter", "exit", "censored"] | None = None,
+                      place: Text = None, category: Classes = None,
+                      direction: Literal["negative_to_positive", "positive_to_negative"] | None = None,
+                      since: Moment = None, until: Moment = None, before: int | None = None,
+                      limit: Annotated[int, Query(ge=1, le=200)] = 50):
+        return store.search_events(camera=camera, kind=kind, place=place, categories=category,
+                                   direction=direction, since=since, until=until, before=before, limit=limit)
+
+    @app.get("/api/v1/search/objects")
+    def search_objects(camera: Text = None, place: Text = None, category: Classes = None,
+                       since: Moment = None, until: Moment = None, before: int | None = None,
+                       limit: Annotated[int, Query(ge=1, le=200)] = 50):
+        return store.objects(camera=camera, place=place, categories=category, since=since, until=until,
+                             before=before, limit=limit)
+
+    @app.get("/api/v1/search/text")
+    def search_text(q: Annotated[str, Query(min_length=2, max_length=200)], camera: Text = None,
+                    place: Text = None, since: Moment = None, until: Moment = None,
+                    limit: Annotated[int, Query(ge=1, le=100)] = 24):
+        if search is None:
+            raise HTTPException(422, "start the service with --search-model to search by description")
+        # The newest 20,000 matches of the filters are ranked.
+        rows = store.objects(camera=camera, place=place, since=since, until=until, limit=20_000,
+                             with_embedding=True)
+        return rank(search.query(q), rows, limit)
+
+    @app.get("/api/v1/objects/{key}.jpg")
+    def object_picture(key: str):
+        rows = store.objects(key=key, limit=1)
+        path = directory / rows[0]["camera"] / "objects" / f"{rows[0]['id']}.jpg" if rows else None
+        if path is None or not rows[0]["thumb"] or not path.is_file():
+            raise Missing("no picture of this object")
+        return FileResponse(path, media_type="image/jpeg")
+
+    @app.get("/api/v1/cameras/{key}/heatmap")
+    def heatmap(key: str, hours: Annotated[int, Query(ge=1, le=24*90)] = 24):
+        store.camera(key)
+        now = time()
+        cells = store.heatmap(key, now-hours*3600, now, (GRID_HEIGHT, GRID_WIDTH))
+        return {"width": GRID_WIDTH, "height": GRID_HEIGHT, "peak": int(cells.max()), "cells": cells.tolist()}
+
+    @app.get("/api/v1/cameras/{key}/trends")
+    def trends(key: str, days: Annotated[int, Query(ge=1, le=90)] = 7,
+               shift: Annotated[int, Query(ge=-50400, le=50400)] = 0):
+        store.camera(key)
+        return store.trends(key, time()-days*86400, shift)
+
     @app.post("/api/v1/cameras/{key}/samples", status_code=202)
     async def record_sample(key: str, payload: SampleRequest):
         """Record the camera and analyze it with the camera's own settings."""
@@ -419,4 +482,4 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
     def audit(limit: Annotated[int, Query(ge=1, le=500)] = 100):
         return store.rows("SELECT * FROM audit ORDER BY seq DESC LIMIT ?", limit)
 
-    return Platform(store, supervisor, settings.alert_hosts)
+    return Platform(store, supervisor, settings.alert_hosts, search)

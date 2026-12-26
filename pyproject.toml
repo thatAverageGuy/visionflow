@@ -21,6 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 live = ["av==19.1.0"]
 console = ["httpx==0.28.1"]
+search = ["onnxruntime==1.27.0", "tokenizers==0.23.3"]
 
 [project.scripts]
 visionflow = "visionflow.__main__:main"

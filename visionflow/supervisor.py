@@ -141,3 +141,5 @@ class Supervisor:
         self.store.deliveries.prune(time()-30*86400)
         for camera, clip in self.store.expire():
             (Path(self.store.root) / "cameras" / camera / "evidence" / f"{clip}.mp4").unlink(missing_ok=True)
+        for camera, key in self.store.expire_objects():
+            (Path(self.store.root) / "cameras" / camera / "objects" / f"{key}.jpg").unlink(missing_ok=True)

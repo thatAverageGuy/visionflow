@@ -19,6 +19,7 @@ import cv2
 from .config import Config
 from .evidence import Recorder, draw
 from .live import FrameQueue, check_source, read_rtsp
+from .objects import ObjectLog
 from .process import exit_with_parent
 from .store import Store
 
@@ -77,6 +78,12 @@ class Committer:
     def alert(self, epoch, alert):
         self.work.put(("alert", self.received, (epoch, asdict(alert))))
 
+    def object(self, record):
+        self.work.put(("object", self.received, record))
+
+    def heat(self, hour, cells):
+        self.work.put(("heat", self.received, (hour, cells)))
+
     def _loop(self):
         while True:
             batch = [self.work.get()]
@@ -96,6 +103,10 @@ class Committer:
                 for item in batch:
                     if item and item[0] == "alert":
                         self.alerts += bool(self.store.add_alert(self.camera, *item[2], self.destinations))
+                    elif item and item[0] == "object":
+                        self.store.save_object(self.camera, item[2])
+                    elif item and item[0] == "heat":
+                        self.store.add_heat(self.camera, *item[2])
             except Exception as exc:  # surfaced on the analysis thread, which then restarts
                 self.failed = exc
                 return
@@ -149,6 +160,8 @@ def run(request, stop: Event):
     monitor = SetupMonitor(config, camera["width"], camera["height"],
                            input_size=request["model"]["input_size"] if request["model"] else 640)
     recorder = Recorder(store, key, evidence_dir)
+    seen_objects = ObjectLog(directory / "objects", camera["width"], camera["height"],
+                             engine.regions.zones, committer)
     queue = FrameQueue(live=True, capacity=QUEUE_FRAMES)
     link = {"state": "connecting", "failure": None, "reconnects": 0}
 
@@ -200,6 +213,7 @@ def run(request, stop: Event):
                     if step.sample:
                         seen = {zone.name: sum(zone.locate(track.point) is True for track in step.tracks)
                                 for zone in zones}
+                    seen_objects.observe(frame.epoch, frame.pts_s, wall, step, frame.image)
                     fired = rules.evaluate(frame.pts_s, wall, step, frame=frame.sequence) if rules is not None else ()
                     try:
                         watching = time()-viewer.stat().st_mtime < 10
@@ -245,6 +259,8 @@ def run(request, stop: Event):
         if committer.failed is None:
             engine.end_observation()
         recorder.close()
+        if committer.failed is None:
+            seen_objects.close()
         committer.close()
     if failure:
         report("error", message=f"Camera reader stopped ({failure[0]})")

@@ -48,6 +48,7 @@ class Settings:
     threshold: float = .1
     model: str = "yolox"
     reid: Path | None = None
+    search_model: Path | None = None
 
     def profile(self) -> dict | None:
         """The one model setup that recorded jobs and live cameras both use."""

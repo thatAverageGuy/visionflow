@@ -57,6 +57,8 @@ def main():
     serve.add_argument("--input-size", type=int, default=640)
     serve.add_argument("--threshold", type=float, default=.1)
     serve.add_argument("--reid", type=Path, help="OSNet ONNX weights for keeping identities through occlusion")
+    serve.add_argument("--search-model", type=Path, metavar="DIR",
+                       help="CLIP ONNX folder, to search objects by description")
     serve.add_argument("--camera-host", action="append", default=[], metavar="HOST",
                        help="address live cameras may be read from; repeat for several")
     serve.add_argument("--alert-host", action="append", default=[], metavar="HOST",
@@ -137,7 +139,8 @@ def main():
                         allowed_hosts=("127.0.0.1", "localhost", "[::1]", *args.allow_host),
                         camera_hosts=tuple(args.camera_host), alert_hosts=tuple(args.alert_host), runtime=args.runtime,
                         input_size=args.input_size, threshold=args.threshold,
-                        reid=args.reid.resolve() if args.reid else None)
+                        reid=args.reid.resolve() if args.reid else None,
+                        search_model=args.search_model.resolve() if args.search_model else None)
     uvicorn.run(create_app(settings), host=args.listen, port=args.port)
 
 
