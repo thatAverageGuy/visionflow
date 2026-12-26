@@ -171,7 +171,12 @@ def main():
         result["integrity"] = db.execute("PRAGMA integrity_check").fetchone()[0]
         clips = db.execute("SELECT state,COUNT(*) FROM clips GROUP BY state").fetchall()
         result["clips"] = dict(clips)
-        event = next(row for row in api.get(f"/cameras/{cameras[first]}/events").json()[5:] if row["clip"] and row["clip"]["state"] == "ready")
+        # A busy scene keeps one clip open for up to 30 s, so wait for one of these events' clips to close.
+        asked = monotonic()
+        event = until(lambda: next((row for row in api.get(f"/cameras/{cameras[first]}/events").json()[5:]
+                                    if row["clip"] and row["clip"]["state"] == "ready"), None), 45, "a finished clip")
+        result["evidence_wait_s"] = round(monotonic()-asked, 1)
+        result["hang_kills"] = (root / "service.log").read_text().count("stopped responding")
         media = api.get(f"/clips/{event['clip']['id']}.mp4")
         result["evidence_opens"] = media.is_success and media.content[4:8] == b"ftyp"
         gates = {"processed_99pct": all(row["processed"] >= .99 for row in result["steady"].values()),
