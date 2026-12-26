@@ -1,0 +1,43 @@
+{
+ "schema": "visionflow.rule-protocol/v1",
+ "frozen_at": "2026-12-26",
+ "frozen_before_any_system_output": true,
+ "idea": "Run the same rule engine on human-labelled tracks (expected alerts) and on system tracks (actual alerts), then match them.",
+ "clips": {
+  "AICC22-Custom": "vehicles",
+  "VNTraffic": "vehicles",
+  "PETS09-S2L1": "people",
+  "TUD-Stadtmitte": "people"
+ },
+ "setup": {
+  "weights": "yolox-fp32.onnx",
+  "input_size": 640,
+  "threshold": 0.1,
+  "method": "bytetrack",
+  "anchor": "bottom",
+  "confirm_crossing": 3
+ },
+ "places": "3x3 grid of equal areas covering the picture; centre horizontal and vertical lines, both directions",
+ "rules": {
+  "restricted_area": {},
+  "loitering": {
+   "seconds": 5
+  },
+  "stopped": {
+   "seconds": 3
+  },
+  "occupancy_limit": {
+   "limit": 2
+  },
+  "wrong_way": {}
+ },
+ "cooldown_s": 0,
+ "match": "same rule and place, one to one, within 2.0 s",
+ "quiet_cell": "a rule and place where the labels produce no alert",
+ "pass": "each rule kind finds at least 80% of expected alerts and stays silent in at least 90% of quiet cells",
+ "limits": [
+  "VNTraffic leaves many motorcycles unlabelled, so its extra alerts are an upper bound and are also reported separately.",
+  "Under three minutes of video in total, so the hourly false-alert rate has a wide interval.",
+  "Schedules, cooldown and delivery are covered by unit tests, not here."
+ ]
+}

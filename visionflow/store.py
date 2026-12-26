@@ -173,14 +173,17 @@ class Store:
             return {}
 
     # Events and alerts -------------------------------------------------------
-    def counts(self, camera, since, until, bucket=3600):
-        """Crossings per time bucket, line, direction and class."""
-        return self.rows("""SELECT CAST(committed/? AS INTEGER)*? AS bucket,
+    def counts(self, camera, since, until, bucket=3600, shift=0):
+        """Crossings per time bucket, line, direction and class.
+
+        ``shift`` is seconds east of UTC, so buckets start on local hours and days.
+        """
+        return self.rows("""SELECT CAST((committed+?)/? AS INTEGER)*?-? AS bucket,
                 json_extract(payload,'$.line') AS line, json_extract(payload,'$.direction') AS direction,
                 json_extract(payload,'$.category') AS category, COUNT(*) AS count
             FROM outbox WHERE stream=? AND committed>=? AND committed<?
                 AND json_extract(payload,'$.line') IS NOT NULL
-            GROUP BY 1,2,3,4 ORDER BY 1,2,3,4""", bucket, bucket, camera, since, until)
+            GROUP BY 1,2,3,4 ORDER BY 1,2,3,4""", shift, bucket, bucket, shift, camera, since, until)
 
     def recent_events(self, camera, before=None, limit=50):
         rows = self.rows("""SELECT cursor,epoch,payload,committed FROM outbox

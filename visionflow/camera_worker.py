@@ -179,6 +179,7 @@ def run(request, stop: Event):
     window = (monotonic(), 0)
     rate = 0.0
     epoch, slowest = None, 0.0
+    seen = {zone.name: None for zone in zones}  # objects visible in each area, a direct observation
     try:
         while not stop.is_set() and reader.is_alive():
             frame = queue.get(.25)
@@ -196,6 +197,9 @@ def run(request, stop: Event):
                 if step is not None:
                     wall = time()
                     monitor.observe(step)
+                    if step.sample:
+                        seen = {zone.name: sum(zone.locate(track.point) is True for track in step.tracks)
+                                for zone in zones}
                     fired = rules.evaluate(frame.pts_s, wall, step, frame=frame.sequence) if rules is not None else ()
                     try:
                         watching = time()-viewer.stat().st_mtime < 10
@@ -230,7 +234,7 @@ def run(request, stop: Event):
                        detector_calls=engine.inferences, events=committer.committed, alerts=committer.alerts,
                        commit_p95_ms=committer.latency.p95(), evidence_dropped=recorder.dropped,
                        slowest_frame_ms=round(slowest*1000, 1),
-                       occupancy=engine.regions.occupancy(), net=engine.engine.occupancy.value,
+                       occupancy=engine.regions.occupancy(), inside=seen, net=engine.engine.occupancy.value,
                        suppressed=dict(rules.suppressed) if rules is not None else {},
                        warnings=monitor.warnings())
                 last_status, slowest = now, 0.0

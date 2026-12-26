@@ -294,10 +294,11 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         return response
 
     @app.get("/api/v1/cameras/{key}/counts")
-    def counts(key: str, hours: Annotated[int, Query(ge=1, le=24*90)] = 24):
+    def counts(key: str, hours: Annotated[int, Query(ge=1, le=24*90)] = 24,
+               shift: Annotated[int, Query(ge=-50400, le=50400)] = 0):
         store.camera(key)
         now = time()
-        return store.counts(key, now-hours*3600, now+1, 3600 if hours <= 72 else 86400)
+        return store.counts(key, now-hours*3600, now+1, 3600 if hours <= 72 else 86400, shift)
 
     @app.get("/api/v1/cameras/{key}/events")
     def events(key: str, before: int | None = None, limit: Annotated[int, Query(ge=1, le=200)] = 50):

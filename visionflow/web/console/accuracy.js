@@ -12,6 +12,7 @@ export async function labeller(view, id) {
   const mark = action => {
     labels.push({line: action.gate.name, direction: action.direction, time: Math.round(video.currentTime*1000)/1000, word: action.word});
     labels.sort((a, b) => a.time-b.time); show();
+    video.focus({preventScroll: true});  // otherwise Space would press the button again
   };
   const show = () => {
     total.textContent = labels.length;
@@ -25,13 +26,15 @@ export async function labeller(view, id) {
   const layer = svg("svg", {viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true"}, ...job.config.gates.map(g => svg("line", {
     x1: g.start[0], y1: g.start[1], x2: g.end[0], y2: g.end[1], stroke: "#f5bd16", "stroke-width": width/240})));
   layer.style.pointerEvents = "none";
+  video.style.aspectRatio = `${width} / ${height}`;
+  video.onerror = () => say("The recording couldn't be loaded. Reload the page to try again.", true);
   picture.append(layer);
   const onkey = event => {
     if (!video.isConnected) return removeEventListener("keydown", onkey);
     if (/INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
     const action = actions[Number(event.key)-1];
     if (action) { event.preventDefault(); mark(action); }
-    else if (event.key === " ") { event.preventDefault(); if (video.paused) video.play(); else video.pause(); }
+    else if (event.key === " " && !event.target.closest("button, a, summary")) { event.preventDefault(); if (video.paused) video.play(); else video.pause(); }
     else if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); video.pause(); video.currentTime += event.key === "ArrowLeft" ? -.2 : .2; }
   };
   addEventListener("keydown", onkey);

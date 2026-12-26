@@ -3,8 +3,8 @@ import {labeller, reportView} from "/accuracy.js";
 import {$, api, arrow, classes, clock, confirmBox, h, plate, say, send, session, svg, whenText} from "/lib.js";
 
 const view = $("view");
-let stop = () => {};                       // tears down the current page's timers
-let turn = 0;
+const shift = -60*new Date().getTimezoneOffset();  // so hours and days follow local time
+let turn = 0;                              // pages stop refreshing once this moves on
 
 const pages = [["cameras", "Cameras"], ["alerts", "Alerts"], ["accuracy", "Accuracy"], ["settings", "Settings"]];
 const states = {online: ["good", "Live"], starting: ["warn", "Starting"], connecting: ["warn", "Connecting"],
@@ -59,8 +59,8 @@ function plates(camera, counts) {
   for (const gate of camera.config?.gates || []) for (const direction of ["negative_to_positive", "positive_to_negative"])
     nodes.push(plate(gate, direction, total[`${gate.name}|${direction}`] || 0));
   for (const zone of camera.config?.zones || []) {
-    const inside = camera.status.occupancy?.[zone.name];
-    nodes.push(h("div", {class: "plate area"}, h("b", {}, inside ?? "?"), h("span", {}, `${zone.name}, inside now`)));
+    const inside = camera.status.inside?.[zone.name];
+    nodes.push(h("div", {class: "plate area"}, h("b", {}, inside ?? "–"), h("span", {}, `${zone.name}, visible now`)));
   }
   return nodes;
 }
@@ -88,7 +88,7 @@ async function camerasPage(mine) {
     wall.append(h("article", {class: "camera"}, h("a", {href: `#/camera/${camera.id}`}, livePicture(camera, 1000, mine)),
       h("div", {class: "body"}, h("div", {class: "title"},
         h("strong", {}, h("a", {href: `#/camera/${camera.id}`}, camera.name)), tag), tally, note)));
-    if (camera.config) repeat(async () => show(await api(`cameras/${camera.id}`), await api(`cameras/${camera.id}/counts?hours=24`)),
+    if (camera.config) repeat(async () => show(await api(`cameras/${camera.id}`), await api(`cameras/${camera.id}/counts?hours=24&shift=${shift}`)),
       4000, mine);
   }
 }
@@ -117,7 +117,7 @@ function trend(rows, gates) {
   const chart = h("div", {class: "chart"}), legend = h("div", {class: "legend"}), body = h("tbody");
   const draw = () => {
     const gate = gates.find(g => g.name === pick.value) || gates[0];
-    const now = Math.floor(Date.now()/3600000)*3600, hours = Array.from({length: 24}, (_, i) => now-(23-i)*3600);
+    const now = Math.floor((Date.now()/1000+shift)/3600)*3600-shift, hours = Array.from({length: 24}, (_, i) => now-(23-i)*3600);
     const value = (hour, direction) => rows.filter(r => r.line === gate.name && r.direction === direction && r.bucket === hour)
       .reduce((sum, r) => sum+r.count, 0);
     const data = hours.map(hour => [hour, value(hour, "negative_to_positive"), value(hour, "positive_to_negative")]);
@@ -137,7 +137,7 @@ function trend(rows, gates) {
     data.forEach(([hour, a, b], i) => {
       const x = 38+i*step, time = new Date(hour*1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
       picture.append(...[bar(x, a, true, "var(--one)"), bar(x, b, false, "var(--two)")].filter(Boolean));
-      if (i % 4 === 3) picture.append(svg("text", {x: x+step/2, y: 212, "text-anchor": "middle"}, time));
+      if (i % 4 === 3) picture.append(svg("text", {x: i === 23 ? W-2 : x+step/2, y: 212, "text-anchor": i === 23 ? "end" : "middle"}, time));
       const hit = svg("rect", {x: x-3, y: 0, width: step, height: 194, fill: "transparent"});
       hit.onpointerenter = () => {
         tip.textContent = `${time}: ${a} ${label("negative_to_positive")}, ${b} ${label("positive_to_negative")}`;
@@ -146,7 +146,7 @@ function trend(rows, gates) {
       hit.onpointerleave = () => { tip.hidden = true; };
       picture.append(hit);
     });
-    chart.replaceChildren(picture, tip);
+    chart.replaceChildren(picture, tip); requestAnimationFrame(() => { chart.scrollLeft = chart.scrollWidth; });
     body.replaceChildren(...data.filter(d => d[1]+d[2]).map(([hour, a, b]) => h("tr", {}, h("td", {}, whenText(hour)),
       h("td", {class: "num"}, a), h("td", {class: "num"}, b))));
   };
@@ -196,7 +196,7 @@ async function cameraPage(mine, id, tab = "now") {
     h("section", {class: "sheet"}, h("h2", {}, "Health"), health))));
   let last = "", counted = "";
   repeat(async () => {
-    const [row, counts, recent] = await Promise.all([api(`cameras/${id}`), api(`cameras/${id}/counts?hours=24`), api(`cameras/${id}/events?limit=12`)]);
+    const [row, counts, recent] = await Promise.all([api(`cameras/${id}`), api(`cameras/${id}/counts?hours=24&shift=${shift}`), api(`cameras/${id}/events?limit=12`)]);
     if (mine !== turn) return;
     camera = {...row, config: row.config};
     const s = row.status, dash = "–";
@@ -302,7 +302,7 @@ async function alertsPage(mine, _id) {
         catch (error) { say(error.message, true); }
       }}, text);
       const who = classes[row.payload.category] || "Object";
-      const seconds = row.payload.detail.dwell_s ?? row.payload.detail.seconds;
+      const seconds = ["loitering", "stopped"].includes(row.kind) ? row.payload.detail.stopped_s ?? row.payload.detail.dwell_s : null;
       return h("div", {class: "item"}, h("div", {class: "title"}, h("strong", {}, row.rule), h("span", {class: "quiet"}, clock(row.wall))),
         h("div", {}, `${kinds[row.kind]} at ${row.payload.place}, ${row.camera_name}. ${row.kind === "occupancy_limit" ? `${row.payload.detail.count ?? "Too many"} inside.` : `${who}${typeof seconds === "number" ? `, ${seconds.toFixed(0)} s` : ""}.`}`),
         h("div", {class: "actions"}, row.clip ? h("button", {class: "button small main", onclick: () => playClip(row.clip, row.rule)}, "Show evidence") : h("span", {class: "quiet"}, "Clip expired"),
@@ -387,7 +387,7 @@ async function badge() {
 
 export async function route() {
   const mine = ++turn;
-  stop(); stop = () => {};
+  for (const box of document.querySelectorAll("dialog[open]")) box.close();
   const [, page = "cameras", id, action] = location.hash.split("/");
   const current = page === "camera" ? "cameras" : page;
   $("nav").replaceChildren(...pages.map(([key, text]) => h("a", {href: `#/${key}`, ...(key === current ? {"aria-current": "page"} : {})}, text,

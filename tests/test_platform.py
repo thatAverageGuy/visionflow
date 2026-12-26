@@ -154,6 +154,16 @@ def test_retention_expires_evidence_but_never_reuses_cursors(store):
     assert added > last
 
 
+def test_counts_follow_local_hours(store):
+    camera = store.add_camera("Gate", URL, 200, 200, 25)["id"]
+    store.outbox.append(camera, Event("Gate", 0, 1, "Door", "positive_to_negative", 0, .0, .9))
+    now, india = time(), 19800
+    row, = store.counts(camera, now-60, now+60, shift=india)
+    assert (row["bucket"]+india) % 3600 == 0 and 0 <= now-row["bucket"] < 3601 and row["count"] == 1
+    day, = store.counts(camera, now-60, now+60, 86400, india)
+    assert (day["bucket"]+india) % 86400 == 0
+
+
 def test_evidence_covers_the_seconds_before_and_after(store):
     camera = store.add_camera("Gate", URL, 200, 200, 25)["id"]
     directory = store.root
