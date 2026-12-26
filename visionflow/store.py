@@ -311,24 +311,33 @@ class Store:
         return stale
 
     # Search ------------------------------------------------------------------
-    def save_object(self, camera, record):
+    def save_observations(self, camera, records=(), heat=()):
+        """Write object records and add to the hourly grids in one cheap commit.
+
+        It does not wait for the disk: these can be lost on power failure, and
+        they must never hold up the commit of an event."""
         with closing(self.connect(durable=False)) as db:
-            db.execute("""INSERT INTO objects (id,camera,epoch,track,category,first,last,first_wall,last_wall,
-                    places,thumb) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            db.execute("BEGIN IMMEDIATE")
+            db.executemany("""INSERT INTO objects (id,camera,epoch,track,category,first,last,first_wall,
+                    last_wall,places,thumb) VALUES (?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET category=excluded.category,last=excluded.last,
                     last_wall=excluded.last_wall,places=excluded.places,thumb=excluded.thumb""",
-                       (record["id"], camera, record["epoch"], record["track"], record["category"],
-                        record["first"], record["last"], record["first_wall"], record["last_wall"],
-                        encode(record["places"]), record["thumb"]))
+                           [(r["id"], camera, r["epoch"], r["track"], r["category"], r["first"], r["last"],
+                             r["first_wall"], r["last_wall"], encode(r["places"]), r["thumb"]) for r in records])
+            for hour, cells in heat:
+                row = db.execute("SELECT cells FROM heat WHERE camera=? AND hour=?", (camera, hour)).fetchone()
+                if row is not None:
+                    cells = cells+np.frombuffer(row["cells"], np.uint32).reshape(cells.shape)
+                db.execute("INSERT OR REPLACE INTO heat VALUES (?,?,?)",
+                           (camera, hour, cells.astype(np.uint32).tobytes()))
+            db.execute("COMMIT")
+
+    def save_object(self, camera, record):
+        self.save_observations(camera, records=(record,))
 
     def add_heat(self, camera, hour, cells):
         """Add to an hour's grid of where objects stood."""
-        with self.transaction() as db:
-            row = db.execute("SELECT cells FROM heat WHERE camera=? AND hour=?", (camera, hour)).fetchone()
-            if row is not None:
-                cells = cells+np.frombuffer(row["cells"], np.uint32).reshape(cells.shape)
-            db.execute("INSERT OR REPLACE INTO heat VALUES (?,?,?)",
-                       (camera, hour, cells.astype(np.uint32).tobytes()))
+        self.save_observations(camera, heat=((hour, cells),))
 
     def heatmap(self, camera, since, until, shape):
         total = np.zeros(shape, np.int64)

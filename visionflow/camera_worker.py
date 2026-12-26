@@ -100,13 +100,14 @@ class Committer:
                     self.committed += sum(map(len, written))
                     for _, received, _ in events:
                         self.latency.add((now-received)/1e6)
+                # Search records share one commit that does not wait for the disk.
+                records = [item[2] for item in batch if item and item[0] == "object"]
+                heat = [item[2] for item in batch if item and item[0] == "heat"]
+                if records or heat:
+                    self.store.save_observations(self.camera, records, heat)
                 for item in batch:
                     if item and item[0] == "alert":
                         self.alerts += bool(self.store.add_alert(self.camera, *item[2], self.destinations))
-                    elif item and item[0] == "object":
-                        self.store.save_object(self.camera, item[2])
-                    elif item and item[0] == "heat":
-                        self.store.add_heat(self.camera, *item[2])
             except Exception as exc:  # surfaced on the analysis thread, which then restarts
                 self.failed = exc
                 return
