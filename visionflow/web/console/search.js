@@ -60,7 +60,7 @@ export async function searchPage(view) {
   more.onclick = () => run(false);
   view.replaceChildren(h("div", {class: "head"}, h("h1", {}, "Search")),
     h("form", {class: "sheet", onsubmit: event => { event.preventDefault(); before = null; run(true); }},
-      h("div", {class: "pair"}, h("label", {}, "Camera", where), h("label", {}, "What", what), h("label", {}, "Line or area", place),
+      h("div", {class: "pair filters"}, h("label", {}, "Camera", where), h("label", {}, "What", what), h("label", {}, "Line or area", place),
         h("label", {}, "From", from), h("label", {}, "To", to)),
       session.text_search ? h("label", {}, "Description (optional)", words) : null,
       h("div", {class: "actions"}, h("button", {class: "button main"}, "Search"))), note, results, more);

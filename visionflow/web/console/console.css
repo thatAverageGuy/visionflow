@@ -134,6 +134,7 @@ dialog::backdrop { background: #1b2022b0; }
 #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--asphalt); color: #fff; padding: 12px 20px; border-radius: 5px; max-width: 90vw; z-index: 9; }
 #toast.bad { background: var(--bad); }
 
+.filters { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; margin-bottom: 18px; }
 .found { background: var(--sheet); border-radius: 6px; padding: 10px; display: grid; gap: 4px; align-content: start; }
 .found .picture { aspect-ratio: 1; }
