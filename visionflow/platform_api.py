@@ -329,12 +329,19 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         return store.search_events(camera=camera, kind=kind, place=place, categories=category,
                                    direction=direction, since=since, until=until, before=before, limit=limit)
 
+    def with_clips(rows):
+        """Attach the evidence clip that shows each object, where one was kept."""
+        for row in rows:
+            row["clip"] = (store.clip_for(row["camera"], row["epoch"], row["first"])
+                           or store.clip_for(row["camera"], row["epoch"], row["last"]))
+        return rows
+
     @app.get("/api/v1/search/objects")
     def search_objects(camera: Text = None, place: Text = None, category: Classes = None,
                        since: Moment = None, until: Moment = None, before: int | None = None,
                        limit: Annotated[int, Query(ge=1, le=200)] = 50):
-        return store.objects(camera=camera, place=place, categories=category, since=since, until=until,
-                             before=before, limit=limit)
+        return with_clips(store.objects(camera=camera, place=place, categories=category, since=since,
+                                        until=until, before=before, limit=limit))
 
     @app.get("/api/v1/search/text")
     def search_text(q: Annotated[str, Query(min_length=2, max_length=200)], camera: Text = None,
@@ -345,7 +352,7 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         # The newest 20,000 matches of the filters are ranked.
         rows = store.objects(camera=camera, place=place, since=since, until=until, limit=20_000,
                              with_embedding=True)
-        return rank(search.query(q), rows, limit)
+        return with_clips(rank(search.query(q), rows, limit))
 
     @app.get("/api/v1/objects/{key}.jpg")
     def object_picture(key: str):

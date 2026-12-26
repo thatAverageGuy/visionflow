@@ -1,4 +1,5 @@
 import {editor} from "/editor.js";
+import {searchPage, trendsTab} from "/search.js";
 import {labeller, reportView} from "/accuracy.js";
 import {$, api, arrow, classes, clock, confirmBox, h, plate, say, send, session, svg, whenText} from "/lib.js";
 
@@ -6,7 +7,7 @@ const view = $("view");
 const shift = -60*new Date().getTimezoneOffset();  // so hours and days follow local time
 let turn = 0;                              // pages stop refreshing once this moves on
 
-const pages = [["cameras", "Cameras"], ["alerts", "Alerts"], ["accuracy", "Accuracy"], ["settings", "Settings"]];
+const pages = [["cameras", "Cameras"], ["alerts", "Alerts"], ["search", "Search"], ["accuracy", "Accuracy"], ["settings", "Settings"]];
 const states = {online: ["good", "Live"], starting: ["warn", "Starting"], connecting: ["warn", "Connecting"],
   reconnecting: ["bad", "No signal, reconnecting"], restarting: ["bad", "Restarting"], error: ["bad", "Stopped by an error"],
   off: ["", "Off"], stopped: ["", "Off"], "needs setup": ["warn", "Needs a line or area"]};
@@ -187,12 +188,13 @@ async function cameraPage(mine, id, tab = "now") {
   const power = admin() && camera.config && h("button", {class: "button", onclick: async () => {
     camera = await send("PATCH", `cameras/${id}`, {revision: camera.revision, enabled: !camera.enabled}); route();
   }}, camera.enabled ? "Turn off" : "Turn on");
-  const tabs = [["now", "Now"], ...(admin() ? [["setup", "Lines and areas"], ["rules", "Alert rules"], ["options", "Options"]] : [])];
+  const tabs = [["now", "Now"], ["trends", "Trends"], ...(admin() ? [["setup", "Lines and areas"], ["rules", "Alert rules"], ["options", "Options"]] : [])];
   const body = h("div");
   view.replaceChildren(h("div", {class: "head"}, h("h1", {}, camera.name), tag, h("div", {class: "push"}, power)),
     h("div", {class: "tabs"}, ...tabs.map(([key, text]) => h("a", {href: `#/camera/${id}/${key}`, ...(key === tab ? {"aria-current": "page"} : {})}, text))), body);
   if (tab === "setup") return editor(body, camera);
   if (tab === "rules") return rulesTab(body, camera);
+  if (tab === "trends") return trendsTab(body, camera, shift);
   if (tab === "options") return optionsTab(body, camera);
   const tally = h("div", {class: "plates"}), health = h("dl"), warnings = h("div"), chart = h("div"), events = h("div");
   body.append(warnings, h("div", {class: "split"}, h("div", {}, h("div", {class: "camera"}, livePicture(camera, 220, mine)),
@@ -401,7 +403,7 @@ export async function route() {
     key === "alerts" ? h("span", {class: "badge", hidden: true}) : null)));
   badge();
   try {
-    await ({cameras: camerasPage, camera: cameraPage, alerts: alertsPage, accuracy: accuracyPage, settings: settingsPage}[page] || camerasPage)(mine, id, action);
+    await ({cameras: camerasPage, camera: cameraPage, alerts: alertsPage, search: () => searchPage(view), accuracy: accuracyPage, settings: settingsPage}[page] || camerasPage)(mine, id, action);
   } catch (error) {
     if (error.status === 401) return signIn();
     if (mine === turn) view.replaceChildren(h("div", {class: "empty"}, h("h1", {}, "This page couldn't load"), h("p", {}, error.message),

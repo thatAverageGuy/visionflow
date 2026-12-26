@@ -374,7 +374,7 @@ class Store:
     def objects(self, *, camera=None, place=None, categories=None, since=None, until=None, before=None,
                 limit=50, key=None, with_embedding=False):
         """Objects in view at any moment of the time window, newest first."""
-        query = f"""SELECT rowid AS cursor, id, camera, category, first_wall, last_wall, places, thumb
+        query = f"""SELECT rowid AS cursor, id, camera, category, epoch, first, last, first_wall, last_wall, places, thumb
             {", embedding" if with_embedding else ""} FROM objects WHERE (:camera IS NULL OR camera=:camera)
             AND (:since IS NULL OR last_wall>=:since) AND (:until IS NULL OR first_wall<:until)
             AND (:before IS NULL OR rowid<:before) AND (:key IS NULL OR id=:key)
