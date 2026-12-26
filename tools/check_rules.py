@@ -41,9 +41,9 @@ def load_svmot(clip: Path):
 
 
 def inside(mask, x, y, w, h):
-    row = min(mask.shape[0]-1, max(0, int(y+h)))
+    row = min(mask.shape[0]-1, max(0, int(y+h/2)))
     column = min(mask.shape[1]-1, max(0, int(x+w/2)))
-    return bool(mask[row, column])
+    return bool(mask[row, column] > 127)
 
 
 def load(clip: Path):

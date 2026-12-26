@@ -47,5 +47,11 @@
   "licence": "CC BY-NC 4.0 (research and showcase only)"
  },
  "split": "The authors' scene split. Scenes 1-4 (seq_01, 04, 13, 17) are for development. Scenes 5-6 are held out: seq_22 and seq_26, chosen by number before download, not fetched until the change is frozen.",
- "region": "labels and detections count only where the box's bottom centre is inside the sequence's roi_mask"
+ "region": "labels and detections count only where the box's centre is inside the sequence's roi_mask (values over 127)",
+ "amendment_1": {
+  "date": "2026-12-26",
+  "before_held_out_download": true,
+  "seen": "seq_17 development results",
+  "reason": "The first rule used the bottom centre. The labels follow the box centre (100% of labelled boxes, against 98% for the bottom), so real vehicles at the horizon edge were scored as extra."
+ }
 }
