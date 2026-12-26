@@ -1,0 +1,21 @@
+{
+ "schema": "visionflow.text-search-protocol/v1",
+ "frozen_at": "2026-12-26",
+ "frozen_before_any_search_result": true,
+ "gallery": "One crop per labelled vehicle track in the six downloaded SVMOT sequences: its largest box whose centre is inside the region mask, at least 40 px tall, cropped and stored exactly as the product stores object pictures.",
+ "labels": "Vehicle type from the dataset's own class. Colour by AI review of contact sheets, made before the model was run on the gallery. Not human-checked. Colours: white, black, silver (includes grey), red, blue, other.",
+ "queries": {
+  "a white car": {"type": "car", "colour": "white"},
+  "a black car": {"type": "car", "colour": "black"},
+  "a silver car": {"type": "car", "colour": "silver"},
+  "a red car": {"type": "car", "colour": "red"},
+  "a blue car": {"type": "car", "colour": "blue"},
+  "a bus": {"type": "bus"},
+  "a truck": {"type": "truck"},
+  "a van": {"type": "van"},
+  "a motorcycle": {"type": "motorcycle", "note": "none expected if the gallery holds none; reported as such"}
+ },
+ "metrics": "precision at 5 and at 10 (of min(k, relevant)), average precision, and the share of the gallery that is relevant, which is what random order would score",
+ "setup": "CLIP ViT-B/32, crops padded to a square, processor",
+ "pass": "No mark is claimed. The plan asks for the accuracy to be reported."
+}
