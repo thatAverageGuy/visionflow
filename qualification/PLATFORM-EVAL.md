@@ -64,6 +64,37 @@ The same rule engine ran on human labels (expected alerts) and on system output
 - New rules of the three failed kinds start paused in the console.
 - PETS09-S2L1 and TUD-Stadtmitte are MOTChallenge clips (CC BY-NC-SA 3.0).
 
+## Alert rules on new vehicle footage (SVMOT)
+
+Protocol: [svmot-frozen.json](svmot-frozen.json), with one amendment made on
+tuning data. SVMOT (Zenodo 19468203, CC BY-NC 4.0): fixed cameras over road
+junctions, vehicles only. Four sequences for tuning, two from unseen scenes
+scored once. Shipped settings, YOLOX 640.
+
+| Rule | Unseen: found | Quiet places kept quiet | Extra | Result | Tuning: found, extra |
+| --- | --- | --- | --- | --- | --- |
+| Restricted area | 158/163 (97%) | 8/8 | 49 | Pass | 274/289, 72 |
+| Staying too long | 35/37 (95%) | 11/11 | 5 | Pass | 35/43, 17 |
+| Stopped object | 40/46 (87%) | 11/11 | 4 | Pass | 34/42, 18 |
+| Too many inside | 15/21 (71%) | 14/14 | 0 | **Fail** | 13/14, 6 |
+| Wrong way | 51/53 (96%) | 0/2 | 6 | **Fail** | 154/160, 17 |
+
+- These passes do **not** repair the earlier failures. The product is unchanged
+  and the footage is different: no people and no motorcycles. The earlier result
+  on mixed footage above still stands. Only two quiet places exist for wrong way.
+- Many extra alerts come from real vehicles at the horizon that SVMOT does not
+  label, and from one vehicle reported twice.
+- **Tried and removed.** A waiting object whose track id changed kept its visit.
+  It cut extra alerts a little (unseen restricted area 49 to 44, others
+  unchanged) with nothing newly missed on SVMOT, but lost 2 restricted-area and 2
+  loitering matches on the earlier VNTraffic clip, where motorcycles wait close
+  together (`33f0962`, reverted).
+- Dropping partly covered duplicate boxes cut more extra alerts on tuning data
+  and also lost some real ones. It was not adopted.
+- Motorcycle overcounting in waiting groups is **not addressed**: these sequences
+  contain no motorcycles, and both clips that show it are spent.
+- The unseen sequences (seq_22, seq_26) are now used.
+
 ## Live cameras
 
 `tools/live_cameras.py`, two simulated 720p 25 FPS cameras over loopback RTSP,
