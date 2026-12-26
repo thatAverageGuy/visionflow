@@ -11,8 +11,8 @@ once for contradictory labels before scoring that clip) and
 | --- | --- | --- |
 | 1. One engine | Same clip gives identical events live and recorded | Pass |
 | 1. One engine | One model setup meets the accuracy mark on both unseen vehicle clips | **Fail**: one of two clips |
-| 1. One engine | The same setup meets the speed target on the graphics card | **Not run**: the card was in use |
-| 2. Live cameras | Two 720p cameras, 25 FPS, 99% processed, p95 commit 300 ms, reconnect 5 s, no saved event lost | Pass with motion detection; **not run** with the neural detector |
+| 1. One engine | The same setup meets the speed target on the graphics card | **Fail**: main model, 0 of 3 runs |
+| 2. Live cameras | Two 720p cameras, 25 FPS, 99% processed, p95 commit 300 ms, reconnect 5 s, no saved event lost | Pass with motion detection. With the neural detector: small model passes 3 of 3, main model **fails** 3 of 3 |
 | 3. Rules | Every kind finds 80% of expected alerts and is silent in 90% of quiet places | **Fail**: two of five kinds pass |
 | 3. Rules | Every alert opens its evidence | Pass: 14 of 14 in one live session |
 | 4. Accuracy reports | Report matches the evaluation tools | Pass: 41 of 41 stored runs |
@@ -84,6 +84,37 @@ be split between them. Run 4 missed the frame-rate check only because the tool
 divided by its own clock. Run 5 uses the camera's clock with the same mark. Each
 run measured 25 s, so this is not an endurance test. The motion tracker's reach was widened before run 6,
 which also cut the event count by half because objects break up less.
+
+## Live cameras with the neural detector
+
+Frozen in [live-model-frozen.json](live-model-frozen.json): two 720p 25 FPS
+cameras, 60 s, ONNX Runtime CUDA graph, RTX 4050 laptop. The clip is used for
+speed only. The main model decides. Values are camera 1, camera 2.
+
+| Run | Model | FPS | Processed | p95 commit ms | Reconnect | Restart | Saved events lost | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| primary-3 | YOLOX 640 | 15.05, 14.76 | 60.2%, 59.0% | 357, 369 | 3.07 s | 5.97 s | 0 of 640 | **Fail** |
+| primary-4 | YOLOX 640 | 21.38, 21.64 | 85.8%, 86.8% | 274, 269 | 2.14 s | 7.86 s | 0 of 798 | **Fail** |
+| primary-5 | YOLOX 640 | 18.43, 18.14 | 73.7%, 72.6% | 329, 324 | 3.04 s | 9.32 s | 0 of 724 | **Fail** |
+| secondary-1 | Tiny 416 | 24.88, 24.99 | 99.5%, 100% | 107, 107 | 3.05 s | 5.39 s | 0 of 399 | Pass |
+| secondary-2 | Tiny 416 | 25.00, 25.00 | 100%, 100% | 77, 98 | 2.00 s | 5.75 s | 0 of 405 | Pass |
+| secondary-3 | Tiny 416 | 25.00, 25.00 | 100%, 100% | 83, 80 | 2.01 s | 5.42 s | 0 of 402 | Pass |
+
+- Marks: 99% processed, 24.7 FPS, p95 300 ms, reconnect 5 s, no saved event lost,
+  evidence opens, other camera undisturbed. **The milestone 1 speed gate fails.**
+- Two runs are not in the table. `primary-1` was stopped after about 26 s for
+  another job. `primary-2` ran its 60 s but the tool crashed at the evidence check
+  before writing results: on a busy scene the newest events share a clip that
+  records for up to 30 s. The tool now waits up to 45 s for it to close
+  (`fcd8573`, gates unchanged). The wait was 22 to 23 s in all six runs, so
+  evidence for a fresh event is not viewable at once on a busy camera.
+- In `primary-2` the supervisor also killed each camera process once, early on,
+  as not responding. It did not happen in the six later runs. A cold first start
+  is a guess; the cause is not known.
+- Other programs were running on the laptop (15 minute load average 11.6 just
+  after the last run), so the main model's spread, 15 to 22 FPS, may include
+  competing processor load. The graphics card was 25 to 35% busy at the median,
+  which suggests it is not the limit. Neither point was isolated.
 
 ## Accuracy reports
 
