@@ -1,0 +1,17 @@
+{
+  "frozen": "2026-12-26, before any live run with a detection model",
+  "tool": "tools.live_cameras",
+  "clip": "local/platform/clips/VNTraffic-720p25.mp4 (busiest labelled clip, scaled to 1280x720 at 25 FPS, looped)",
+  "clip_note": "Used for speed only. Its labels were already spent on the accuracy check; no setting may be tuned on it.",
+  "cameras": 2,
+  "measured_seconds": 60,
+  "runtime": "ort-cuda-graph, named explicitly so a silent fallback to the processor fails the run",
+  "primary": {"weights": "yolox-fp32.onnx", "input_size": 640},
+  "secondary": {"weights": "yolox-tiny.onnx", "input_size": 416},
+  "gates": {
+    "processed": 0.99, "fps_per_camera": 24.7, "commit_p95_ms": 300, "reconnect_s": 5,
+    "saved_events_lost": 0, "evidence_opens": true, "other_camera_undisturbed": true
+  },
+  "on": "primary decides the milestone 1 speed gate; secondary is reported beside it and does not rescue it",
+  "repeats": "three runs per setup, all reported"
+}

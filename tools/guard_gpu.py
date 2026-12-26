@@ -23,8 +23,8 @@ def utilization(reader, device):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=range(1, 901), required=True)
-    parser.add_argument("--cpus", default="8", choices=("8", "8-9", "8-10", "8-11"),
-                        help="efficiency cores only; the default keeps the single-core profile")
+    parser.add_argument("--cpus", default="8", choices=("8", "8-9", "8-10", "8-11", "0-11"),
+                        help="efficiency cores only, except 0-11 (every core, for whole-service tests)")
     parser.add_argument("--no-thermal-stops", action="store_true",
                         help="owner directive 2026-12-17: log CPU/GPU temperature, throttle and "
                              "hardware slowdown signals without stopping")
