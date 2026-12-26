@@ -1,10 +1,18 @@
 # The demo: a looped public traffic clip served as an RTSP camera, the service
 # and the console. Run ./demo.sh, which fetches the files and calls this.
 name: visionflow-demo
+x-locked: &locked
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
 services:
   relay:
+    <<: *locked
+    mem_limit: 256m
     image: bluenviron/mediamtx:1.15.5
   camera:
+    <<: *locked
+    mem_limit: 256m
     image: visionflow:demo
     entrypoint: [ffmpeg, -nostdin, -v, error, -re, -stream_loop, "-1", -i, /demo/camera.mp4,
                  -an, -c, copy, -f, rtsp, -rtsp_transport, tcp, "rtsp://relay:8554/demo"]
@@ -13,6 +21,8 @@ services:
     depends_on: [relay]
     healthcheck: {disable: true}
   visionflow:
+    <<: *locked
+    mem_limit: 3g
     image: visionflow:demo
     command: [serve, --listen, 0.0.0.0, --workspace, /data, --weights, /demo/models/yolox-tiny.onnx,
               --runtime, ort, --input-size, "416", --camera-host, relay, --allow-host, visionflow,
@@ -22,6 +32,8 @@ services:
     depends_on: [camera]
     restart: on-failure
   console:
+    <<: *locked
+    mem_limit: 256m
     image: visionflow:demo
     command: [console, --service, "http://visionflow:8000", --listen, 0.0.0.0, --port, "8100"]
     ports: ["127.0.0.1:${CONSOLE_PORT:-8100}:8100"]

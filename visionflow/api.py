@@ -21,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
 from .fingerprint import digest
+from .limits import BodyLimit
 from .pipeline import Config
 from .platform_api import install
 from .sample import SAMPLE, generate
@@ -163,6 +164,7 @@ def create_app(settings: Settings, *, start_worker=True):
 
     app = FastAPI(title="VisionFlow", version=__version__, lifespan=lifespan)
     platform = app.state.platform = install(app, settings, workspace, worker)
+    app.add_middleware(BodyLimit)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
     @app.middleware("http")

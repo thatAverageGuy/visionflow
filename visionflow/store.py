@@ -453,6 +453,11 @@ class Store:
                           role=excluded.role,salt=excluded.salt,hash=excluded.hash""",
                        (name, role, salt, password_hash(password, salt), time()))
 
+    def delete_user(self, name):
+        with self.transaction() as db:
+            if not db.execute("DELETE FROM users WHERE name=?", (name,)).rowcount:
+                raise Missing("user does not exist")
+
     def has_users(self):
         return bool(self.rows("SELECT 1 FROM users LIMIT 1"))
 

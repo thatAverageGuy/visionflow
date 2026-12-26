@@ -16,7 +16,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript", "woff2": "font/woff2"}
 FORWARD = {"accept", "content-type", "content-length", "cookie", "range", "if-none-match", "x-filename"}
 RETURN = {"content-type", "content-length", "content-range", "accept-ranges", "content-disposition",
-          "cache-control", "etag", "set-cookie"}
+          "cache-control", "etag", "set-cookie", "x-content-type-options", "content-security-policy",
+          "referrer-policy"}
 
 
 def sign_in_required(service: str) -> bool:
@@ -56,6 +57,10 @@ def create_console(service: str, allowed_hosts=("127.0.0.1", "localhost", "[::1]
             return JSONResponse({"detail": "the VisionFlow service is not reachable"}, 502)
         response = StreamingResponse(reply.aiter_raw(), reply.status_code, background=BackgroundTask(reply.aclose))
         response.raw_headers = [(k.lower(), v) for k, v in reply.headers.raw if k.decode().lower() in RETURN]
+        if request.url.scheme == "https":
+            # The service is reached over plain HTTP, so it cannot mark the cookie itself.
+            response.raw_headers = [(k, v+b"; Secure" if k == b"set-cookie" and b"secure" not in v.lower() else v)
+                                    for k, v in response.raw_headers]
         return response
 
     @app.get("/{name:path}")

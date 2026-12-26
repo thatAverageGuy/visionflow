@@ -47,7 +47,7 @@ line or area on its picture, and choose **Save and turn on**.
 | `--listen 0.0.0.0` | Reach the service from other machines. Refused until a sign-in exists. |
 
 `visionflow user NAME` creates an administrator, and `--role viewer` a
-read-only user. Once any user exists, everyone must sign in. There is no TLS:
+read-only user; `--remove` deletes one. Once any user exists, everyone must sign in. There is no TLS:
 put a TLS proxy in front before crossing an untrusted network.
 
 ## Parts

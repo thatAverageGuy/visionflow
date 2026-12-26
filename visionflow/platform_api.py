@@ -2,7 +2,7 @@
 from collections import deque
 from pathlib import Path
 import shutil
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from time import monotonic, time
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -78,24 +78,35 @@ class Assessment(Strict):
 
 
 class Throttle:
-    """Slow down password guessing: five failures per name lock it for a minute."""
+    """Slow down password guessing.
+
+    Five attempts per name and client address are allowed a minute. An attempt
+    is counted before the password is checked, so parallel guesses count too.
+    Each check needs 32 MiB, so only two run at once.
+    """
 
     def __init__(self):
-        self.failures: dict[str, deque] = {}
+        self.attempts: dict[tuple[str, str], deque] = {}
         self.lock = Lock()
+        self.hashing = BoundedSemaphore(2)
 
-    def blocked(self, name):
+    def admit(self, key):
         with self.lock:
-            recent = self.failures.get(name)
-            while recent and monotonic()-recent[0] > 60:
+            now = monotonic()
+            recent = self.attempts.pop(key, None) or deque()
+            while recent and now-recent[0] > 60:
                 recent.popleft()
-            return bool(recent) and len(recent) >= 5
+            allowed = len(recent) < 5
+            if allowed:
+                recent.append(now)
+            self.attempts[key] = recent  # most recently used last
+            while len(self.attempts) > 1000:
+                del self.attempts[next(iter(self.attempts))]
+            return allowed
 
-    def failed(self, name):
+    def succeeded(self, key):
         with self.lock:
-            if len(self.failures) > 1000:
-                self.failures.clear()
-            self.failures.setdefault(name, deque(maxlen=5)).append(monotonic())
+            self.attempts.pop(key, None)
 
 
 def public_camera(camera, status=None):
@@ -175,17 +186,19 @@ def install(app: FastAPI, settings, workspace, worker) -> "Platform":
         user = store.session(request.cookies.get(COOKIE, "")) if required else None
         return {"sign_in_required": required, "user": user,
                 "role": user["role"] if user else None if required else "admin",
-                "camera_hosts": list(settings.camera_hosts), "detector": model is not None,
+                "camera_hosts": [] if required and user is None else list(settings.camera_hosts), "detector": model is not None,
                 "text_search": search is not None}
 
     @app.post("/api/v1/session")
     def sign_in(payload: SignIn, request: Request):
-        if throttle.blocked(payload.name):
+        key = payload.name, request.client.host if request.client else ""
+        if not throttle.admit(key):
             raise HTTPException(429, "too many attempts; wait a minute")
-        token = store.sign_in(payload.name, payload.password)
+        with throttle.hashing:
+            token = store.sign_in(payload.name, payload.password)
         if token is None:
-            throttle.failed(payload.name)
             raise HTTPException(401, "wrong name or password")
+        throttle.succeeded(key)
         store.log(payload.name, "SIGN IN")
         response = JSONResponse({"user": store.session(token)})
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",

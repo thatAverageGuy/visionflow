@@ -2,6 +2,7 @@
 import argparse
 from getpass import getpass
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -19,9 +20,12 @@ from .models import RUNTIMES
 from .pipeline import Config
 from .sample import generate as generate_sample
 from .store import Store
+from .workspace import Missing
 
 
 def main():
+    # Footage, pictures and the ledger belong to the account that runs the service.
+    os.umask(0o077)
     parser = argparse.ArgumentParser(prog="visionflow", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     tasks = parser.add_subparsers(dest="command", required=True)
@@ -68,6 +72,7 @@ def main():
     user = tasks.add_parser("user", help="create or update a sign-in; any user makes sign-in required")
     user.add_argument("name")
     user.add_argument("--role", choices=("admin", "viewer"), default="admin")
+    user.add_argument("--remove", action="store_true", help="delete this sign-in and end its sessions")
     user.add_argument("--workspace", type=Path, default=Path("local/workspace"))
     console = tasks.add_parser("console", help="run the optional management console beside the service")
     console.add_argument("--service", default="http://127.0.0.1:8000", help="address of the running service")
@@ -79,6 +84,13 @@ def main():
     if args.command == "user":
         store = Store(args.workspace)
         store.prepare()
+        if args.remove:
+            try:
+                store.delete_user(args.name)
+            except Missing as exc:
+                parser.error(str(exc))
+            print(f"Removed {args.name}." + ("" if store.has_users() else " Sign-in is no longer required."))
+            return
         # Piped input supports provisioning; a terminal never echoes the password.
         password = getpass("Password: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
         try:
