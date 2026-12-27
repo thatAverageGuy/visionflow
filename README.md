@@ -119,6 +119,7 @@ qualified. No facial recognition, number-plate recognition or cross-camera
 identity tracking is offered.
 
 - [Pilot scope and acceptance checklist](docs/PILOT.md)
+- [0.2.0 preview release notes](docs/RELEASE_NOTES.md)
 - [Public feedback and reproducible issues](https://github.com/thatAverageGuy/visionflow/issues)
 - [Maintainer profile](https://github.com/thatAverageGuy) for project enquiries
 
@@ -146,7 +147,7 @@ See [security and responsible reporting](SECURITY.md) before shared deployment.
 
 ## Licensing
 
-The source is publicly visible; no project-level software license has been
-specified yet. Third-party components, datasets and demo media have their own
-terms, documented in [THIRD_PARTY.md](THIRD_PARTY.md). Confirm appropriate
-permissions before redistribution or commercial deployment.
+The VisionFlow source is publicly visible for evaluation; rights are reserved
+under the [project notice](LICENSE). Commercial licensing enquiries can be
+directed to the [maintainer](https://github.com/thatAverageGuy). Third-party
+materials retain their respective terms in [THIRD_PARTY.md](THIRD_PARTY.md).

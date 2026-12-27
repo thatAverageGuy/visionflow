@@ -3,6 +3,7 @@
 ## Use it
 - [README](../README.md): product overview and quick start
 - [Pilot evaluation](PILOT.md): use cases, site requirements and acceptance
+- [0.2.0 preview notes](RELEASE_NOTES.md): release scope and limitations
 - [Security](../SECURITY.md): deployment precautions and reporting
 - [Recorded-video experiments](recorded-video-experiments.md): earlier reproduction commands
 - [Demo video](media/visionflow-demo.mp4) and [how it was made](media/README.md)
