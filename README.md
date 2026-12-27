@@ -1,5 +1,7 @@
 # VisionFlow
 
+[![CI](https://github.com/thatAverageGuy/visionflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thatAverageGuy/visionflow/actions/workflows/ci.yml)
+
 **Self-hosted computer vision for fixed-camera analytics.**
 
 Turn video into directional people and vehicle counts, configurable alerts,

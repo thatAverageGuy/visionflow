@@ -48,3 +48,11 @@ python -m tools.demo_live mediamtx yolox.onnx clip-folder &   # wait about 90 s
 PLAYWRIGHT=node_modules/playwright node tools/demo_record.mjs
 python -m tools.demo_render docs/media/visionflow-demo.mp4
 ```
+
+## Social preview
+
+[VisionFlow social-preview artwork](visionflow-social-preview.jpg) (1280 × 640)
+is an original illustrative marketing graphic for repository and social sharing.
+The drawn camera, vehicles and tracking boxes are conceptual illustrations,
+not captured analytics output or benchmark evidence. The video above is the
+actual product demonstration.
