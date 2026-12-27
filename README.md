@@ -1,44 +1,138 @@
 # VisionFlow
 
-VisionFlow is a self-hosted video analytics platform for fixed cameras. It
-counts people and vehicles, raises alerts, keeps a video clip as evidence for
-each one, lets you search what each camera saw, and measures its own accuracy
-on each camera.
+**Self-hosted computer vision for fixed-camera analytics.**
 
-[![Boxes, ids and a running count drawn over a riverside road, then an old town street](docs/media/visionflow-demo.webp)](docs/media/visionflow-demo.mp4)
+Turn video into directional people and vehicle counts, configurable alerts,
+searchable event history and reviewable video evidence — on infrastructure you
+control. VisionFlow combines a real-time analytics service with an operator
+console and a recorded-video evaluation workspace.
 
-[Watch the 70 second demo](docs/media/visionflow-demo.mp4) (no sound). It shows
-real output, including a scene it gets wrong.
-[How it was made, and footage credits](docs/media/README.md).
+[![VisionFlow real detection, tracking and counting demo](docs/media/visionflow-demo.webp)](docs/media/visionflow-demo.mp4)
 
-## Try it
+[**Watch the 70-second demo**](docs/media/visionflow-demo.mp4) ·
+[Try it locally](#quick-start) ·
+[Measured performance](#measured-performance) ·
+[Pilot evaluation](docs/PILOT.md) ·
+[Technical documentation](docs/README.md)
 
-With Docker, Compose and curl:
+The demo shows real engine output and the actual console, including mistakes.
+[Footage credits and reproduction](docs/media/README.md).
+
+## What you can build with VisionFlow
+
+| Use case | Capabilities |
+| --- | --- |
+| Entrance and footfall analytics | Directional people counts, entry/exit gates, hour-by-hour trends |
+| Traffic and premises monitoring | Vehicle counts by class and direction, configurable zones, traffic history |
+| Operational review | Find recorded events by camera, class, area and time; inspect associated evidence clips |
+| Site-specific event monitoring | Configure dwell, zone and crossing rules; deliver alerts to webhook or MQTT destinations |
+| Camera qualification | Collect and independently label a sample, measure missed and extra crossings, inspect errors |
+
+These are candidate workflows, not validated customer deployments. Rule accuracy,
+counts and effective coverage must be measured for each site.
+
+## Platform capabilities
+
+- **Live and recorded analytics:** RTSP camera ingestion and offline video use the same detection, tracking and event engine. CPU inference and ONNX Runtime GPU inference are supported.
+- **Configurable monitoring:** draw directional lines and areas, select object classes and set rule schedules and cooldowns. Five rule types are implemented; three unqualified types start paused.
+- **Evidence and search:** durable event records, evidence clips, object thumbnails, structured search and optional CLIP-based text-to-image retrieval.
+- **Operator console:** camera setup, annotated live snapshots, trends, heatmaps, alerts and accuracy review. The console uses the service API and is optional.
+- **Operational controls:** isolated camera processes, restart supervision, local retention, administrator/viewer roles and signed webhook delivery with retries.
+- **Evaluation workspace:** compare recorded runs, export annotated video, CSV, JSONL, manifests and timing traces; measure accuracy against independent labels.
+
+## Quick start
+
+The Docker demo runs on a CPU without a physical camera or GPU.
+
+**Requirements:** Linux shell (tested on Ubuntu), Docker with Compose v2, curl
+and internet access for the initial image, footage and model downloads.
 
 ```sh
+git clone https://github.com/thatAverageGuy/visionflow.git
+cd visionflow
 ./demo.sh
 ```
 
-It serves a public traffic clip as a live camera and prints the console address
-and password. `./demo.sh --verify` scores the count against the clip's labels.
+Open the console URL printed by the script (default
+`http://127.0.0.1:8100`) and use the generated admin password. A looped
+traffic recording is presented as an RTSP camera at 10 FPS.
 
-## Where it stands
+```sh
+./demo.sh --verify  # evaluate counts against labels
+./demo.sh --search  # enable optional semantic search (additional download)
+./demo.sh --stop    # stop containers and delete demo volume
+```
 
-- Two live 720p cameras at 25 FPS on an RTX 4050 laptop, all frames processed.
-- Accuracy is mixed: one of two unseen vehicle clips passed, some alert rules
-  fail, and motorcycles waiting on a line are counted twice.
-- Tested with simulated cameras only. Never run on a physical camera or a
-  customer site, and not measured over long periods.
+The demo binds published ports to localhost. See the
+[platform guide](PLATFORM.md) for RTSP configuration, authentication,
+GPU inference and retention. **Do not expose the demo directly to the internet.**
+See [third-party material](THIRD_PARTY.md) for dataset and model usage caveats.
 
-## Documentation
+## Measured performance
 
-- [All documentation](docs/README.md)
-- [Platform guide](PLATFORM.md)
-- [Measured results](qualification/PLATFORM-EVAL.md), including what failed
-- [Case study](CASE_STUDY.md)
-- [Third-party material and licences](THIRD_PARTY.md)
+Results from the 26 December 2026 release evaluation on an RTX 4050 laptop.
+The speed runs used simulated RTSP streams, YOLOX 640 and ONNX Runtime CUDA.
 
-## Development
+| Metric | Observed result |
+| --- | --- |
+| Live throughput | 2 × 720p streams at 25 FPS each |
+| Frames processed | 100% in all three final runs |
+| p95 event commit latency | 106–124 ms |
+| Saved events lost | 0 in those runs |
+| CPU demo counting | 19/23 labelled crossings found; 19/20 reported counts correct |
+
+These are short, controlled runs, not an end-to-end alert latency or capacity
+guarantee. Earlier trials on a busier host and before the persistence fix failed.
+The primary vehicle detector met the frozen accuracy target on one of two
+unseen clips; the secondary Tiny model met it on both. Two of five alert types
+passed the mixed-footage evaluation. Motorcycle identity switches, dense-scene
+occupancy underestimation and false alerts remain open limitations.
+
+[Full benchmark report, including failures and protocols](qualification/PLATFORM-EVAL.md) ·
+[Engineering case study](CASE_STUDY.md)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[RTSP cameras] --> B[Supervised camera processes]
+    V[Recorded video] --> E[Detection / tracking / events]
+    B --> E
+    E --> D[(SQLite event ledger)]
+    E --> C[Evidence clips]
+    D --> API[FastAPI service]
+    C --> API
+    API --> UI[Operator console]
+    API --> H[Webhook / MQTT]
+```
+
+Video and records remain on the host by default; integrations can send event
+information to configured destinations. Read the [platform architecture](PLATFORM.md)
+and [recorded workspace architecture](WORKSPACE.md).
+
+## Pilot evaluation and project status
+
+VisionFlow is a working public engineering showcase and a candidate for
+controlled, non-safety-critical pilots. Physical cameras, customer-site
+accuracy, long-duration operation and larger fleets have not yet been
+qualified. No facial recognition, number-plate recognition or cross-camera
+identity tracking is offered.
+
+- [Pilot scope and acceptance checklist](docs/PILOT.md)
+- [Public feedback and reproducible issues](https://github.com/thatAverageGuy/visionflow/issues)
+- [Maintainer profile](https://github.com/thatAverageGuy) for project enquiries
+
+## Developer resources
+
+| Resource | Start here |
+| --- | --- |
+| Live service, console and deployment | [Platform guide](PLATFORM.md) |
+| Recorded-video workflow and API | [Workspace guide](WORKSPACE.md) |
+| Architecture and early experiments | [Design](DESIGN.md), [reproduction commands](docs/recorded-video-experiments.md) |
+| Evaluation and data provenance | [Qualification](qualification/PLATFORM-EVAL.md), [data](DATA.md) |
+| All docs and historical reports | [Documentation index](docs/README.md) |
+
+Python 3.13, uv and FFmpeg:
 
 ```sh
 uv venv .venv
@@ -47,100 +141,12 @@ uv pip install --no-deps -e .
 .venv/bin/python -m pytest -q
 ```
 
-`requirements-product.txt` adds what the detector runtime and search by
-description need.
+`requirements-product.txt` adds runtime and semantic-search dependencies.
+See [security and responsible reporting](SECURITY.md) before shared deployment.
 
-The sections below describe the earlier recorded-video experiments.
+## Licensing
 
-## Engineering fixtures
-
-CPU-only directional crossing experiments for recorded video. The synthetic
-suite generates four 160×100 MJPG clips with independently declared event
-labels and emits frame-by-frame timing, events, clip hashes, and scores.
-
-```sh
-uv venv .venv
-uv pip sync requirements.txt
-taskset -c 8 .venv/bin/python -m pytest -q
-taskset -c 8 .venv/bin/python evaluate.py local/synthetic-v1
-```
-
-CPU 8 was verified as an efficiency core on the development laptop. Select a
-suitable core on other hosts. Use the host safety guard for sustained runs.
-The code and clips are generated locally. See [DESIGN.md](DESIGN.md) for data
-provenance, failure modes, and the real-video evaluation protocol.
-
-Run the small profiling suite under the laptop guard and replay the generated
-baseline clip through the JSON Lines entry point.
-
-```sh
-.venv/bin/python guard.py .venv/bin/python evaluate.py local/synthetic-v1
-taskset -c 8 .venv/bin/python cli.py local/synthetic-v1/opposite.avi --camera demo --line 80 10 80 90
-```
-
-Pass `--mot-detections path/to/det.txt` to replay cached MOT-format detections.
-The parser accepts normalized scores in [0, 1] and converts the one-based
-frame and pixel coordinates to the native zero-based convention.
-
-## Full recorded-video workflow
-
-Python 3.13, FFmpeg, and a local CPU environment. The CPU guard is for the
-development laptop. Set a suitable host guard before sustained inference
-elsewhere. The first comparison uses one detection cache per clip for both
-box trackers. See [DATA.md](DATA.md) for data rights and split.
-
-```sh
-uv venv .venv
-uv pip sync requirements.txt
-.venv/bin/python -m pytest -q
-taskset -c 8 sh fetch_assets.sh
-for clip in delivery people street; do
-    .venv/bin/python guard.py --seconds 120 .venv/bin/python generate_cache.py \
-        "local/assets/$clip.avi" local/assets/yolox-int8.onnx "local/assets/$clip.json" \
-        > "local/assets/$clip-guard.jsonl"
-done
-.venv/bin/python guard.py .venv/bin/python score_real.py local/assets local/dev.json --split development
-.venv/bin/python guard.py .venv/bin/python score_real.py local/assets local/holdout.json --split holdout
-```
-
-`analyze.py` validates a JSON configuration and accepts a recorded file with
-`motion`, `sort`, or `bytetrack`. The latter two require `--weights` for
-live CPU inference or `--cache` for exact replay. The cache is tied to the
-source video's SHA-256 and per-frame timestamps. The JSONL event contains
-a COCO class ID when using the detector. A motion event uses category `-1`.
-An initial occupancy and an entry direction for every gate enable a relative
-estimate. Timestamp discontinuities and negative balances invalidate it.
-
-## Local demo
-
-```sh
-.venv/bin/python evaluate.py local/demo-fixtures
-.venv/bin/python analyze.py local/demo-fixtures/opposite.avi demo-config.json local/demo-export
-mkdir -p local/demo
-cp local/demo-export/events.jsonl local/demo/
-ffmpeg -v error -threads 1 -i local/demo-export/annotated.mp4 -c:v libx264 \
-    -threads 1 -pix_fmt yuv420p -movflags +faststart local/demo/annotated.mp4
-.venv/bin/python -m uvicorn server:app --host 127.0.0.1 --ws-max-size 4096 --ws-max-queue 4
-```
-
-Open http://127.0.0.1:8000. The demo plays a prerecorded annotated artifact.
-The WebSocket independently replays event records and resumes after the last
-acknowledged sequence via `/stream?after=N`. Each connection keeps at most
-one outbound record in flight. Canceling a connection stops its sender; the
-UI retains at most 250 rows. The run files should remain immutable while served.
-
-```sh
-docker build -f Dockerfile.demo -t visionflow-local .
-docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/local/demo:/data:ro" visionflow-local
-```
-
-The [private case study](CASE_STUDY.md) records held-out results and the
-accuracy gate. Optional configuration controls `confirm_crossing` and
-`suppress_cross_class_vehicles` default to their frozen settings. Evaluate
-the post-holdout ablations with `score_real.py --variant dwell`, `vehicle-nms`,
-or `combined` and the normal positional arguments.
-
-The [vehicle-quality study](VEHICLE_QUALITY.md) describes the opt-in
-`group_enclosed_vehicles` policy, estimated `crossing_time`, and fresh
-camera comparison. Existing confirmation timestamps remain available as
-`time` and `frame`.
+The source is publicly visible; no project-level software license has been
+specified yet. Third-party components, datasets and demo media have their own
+terms, documented in [THIRD_PARTY.md](THIRD_PARTY.md). Confirm appropriate
+permissions before redistribution or commercial deployment.

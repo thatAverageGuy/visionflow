@@ -5,7 +5,6 @@ Status: **accepted by the owner on 2026-12-26**. It replaces the work order in
 4 are built, with open gates in the
 [execution report](2026-12-26-visionflow-platform.md).
 
-Full plan (private doc): https://claude.ai/artifact/TcWB6Uzh3YTTg8mvoGwegQ
 
 Goal: a self-hosted platform that turns fixed cameras into counts, alerts and
 searchable history, with video evidence behind each event and a measured

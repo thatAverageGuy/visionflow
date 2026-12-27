@@ -17,8 +17,10 @@ The only footage is the demo video, cut from three openly licensed clips
 | Three Wikimedia Commons clips (CC0 1.0, CC BY 3.0) | demo video | [credits](docs/media/README.md) |
 | Barlow font | console, demo video | OFL ([licence](visionflow/web/console/BARLOW-LICENSE.txt)) |
 
-The research-only and non-commercial items are fine for this showcase. Selling
-VisionFlow would first need replacements or separate permission.
+Research-only and non-commercial items are used for evaluation, not distributed
+as bundled production assets. Before a commercial pilot or distribution, verify
+rights for the specific models, datasets, footage and derived artifacts; replace
+restricted or unclear materials or obtain separate permission.
 
 The Zenodo 18195750 record is published as CC BY 4.0, but its author took the two
 clips from a broadcaster's YouTube channel and from the AI City Challenge 2022.

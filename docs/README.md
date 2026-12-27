@@ -1,7 +1,10 @@
 # Documentation
 
 ## Use it
-- [README](../README.md): what it is and how to start
+- [README](../README.md): product overview and quick start
+- [Pilot evaluation](PILOT.md): use cases, site requirements and acceptance
+- [Security](../SECURITY.md): deployment precautions and reporting
+- [Recorded-video experiments](recorded-video-experiments.md): earlier reproduction commands
 - [Demo video](media/visionflow-demo.mp4) and [how it was made](media/README.md)
 - [Platform guide](../PLATFORM.md): live cameras, rules, accuracy reports, search, console
 - [Recorded-video workspace](../WORKSPACE.md): jobs, review, comparison, export
